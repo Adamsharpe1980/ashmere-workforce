@@ -58,3 +58,17 @@ Owner decisions for this stage are listed in [EMPLOYEE-RECORDS.md](EMPLOYEE-RECO
 | B8 | Sickness reported in the Staff App needs no health detail; a manager records it as an absence. | Design |
 | B9 | The test environment only accepts example emails, Ofcom drama numbers and ZZ99 postcodes. | `server/src/people/fictional.ts` (remove for production) |
 | B10 | Notifications are in-app; push, email and SMS adapters can be added later without changing the rest. | Settings → Notification channels |
+
+## Stage 3 assumptions (HR programme)
+
+Owner decisions for this stage are listed in [HR-PROGRAMME.md](HR-PROGRAMME.md#owner-decisions-this-stage-needs).
+
+| Ref | Assumption | Where to change it |
+|---|---|---|
+| C1 | A Staff App sickness report records the absence straight away and frees the shifts for cover, rather than waiting for a manager to confirm. Without an expected return, one day is recorded. | Design |
+| C2 | Approved holiday is cancelled only with the manager's agreement; it stays booked until then. | Design |
+| C3 | A forgotten clock-out is set aside when the person next clocks in; no finish time is assumed. | Design |
+| C4 | Only verified training records count as valid. A record with no expiry date stays valid until a renewal interval is set. | HR → Training |
+| C5 | Training was built from the master brief because the separate specification had not arrived. | To review when it arrives |
+| C6 | Example courses, role requirements and competencies are loaded so the screens can be tried. They are marked Example and are not Ashmere requirements. | HR → Training → Courses & competencies |
+| C7 | Finance can see attendance (for pay periods) but not absence or training. | Settings → Permissions |

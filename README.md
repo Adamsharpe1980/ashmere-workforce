@@ -41,6 +41,9 @@ npm start          # http://localhost:4300   Staff App: http://localhost:4300/st
 | A care assistant | any "Staff member" | Staff App on a phone-sized window: My rota, Extra shifts, Swaps, Inbox, and **Me** (details, availability, holiday, report sickness, documents) |
 | HR | Riley Pemberton | Employees → **+ Add employee** → profile tabs; Sign-in & access → **Create sign-in** (gives a setup code); Settings → permissions |
 | A new starter | the code from HR | Open `/activate`, enter the work email and setup code, choose a password, then sign in to the Staff App |
+| HR (stage 3) | Riley Pemberton | HR → Holiday (requests with **Checks**, calendar, entitlements and carry-over), Absence (open a record: the confidential part is HR-only), Attendance |
+| Training lead | Morgan Ashby | Training matrix, Certificates to check, report, Courses & competencies |
+| A care assistant (stage 3) | any "Staff member" | Home → **Clock in**; Me → Clock in & out, My training (upload a certificate), Holiday (ask to cancel approved holiday), Sickness and absence |
 | Finance | Jo Whitlock | Hours & pay periods → approve planned v actual differences; call-out payroll review |
 | Technical administrator | Casey Holt | User accounts only |
 
@@ -50,6 +53,7 @@ The Staff App is at `/staff`. Managers who are also employees can open it from t
 
 - [docs/WINDOWS.md](docs/WINDOWS.md): install, launch, reset, update and test on Windows, step by step
 - [docs/CONFIGURABLE-SETTINGS.md](docs/CONFIGURABLE-SETTINGS.md): every configurable and example setting (breaks, staffing levels, working-time warnings)
+- [docs/HR-PROGRAMME.md](docs/HR-PROGRAMME.md): stage 3: attendance, absence, holiday and training: what is built, permissions, database changes and owner decisions
 - [docs/EMPLOYEE-RECORDS.md](docs/EMPLOYEE-RECORDS.md): stage 2: what is built, permissions, rota links, notifications, database changes and owner decisions
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it is built, database and modules
 - [docs/TESTING.md](docs/TESTING.md): automated, integration and end-to-end tests; the 22 scenarios

@@ -27,4 +27,5 @@ This prototype must not hold real staff information. Before a production version
 ## Operational
 - Support model, training for Home Managers, and a rollout plan home by home.
 - Load testing for all homes and staff.
-- Clock-in or timesheet source for actual hours, if wanted.
+- Clock-in: decide whether clocking must happen on site (location or device checks are not built), and how approved attendance feeds pay.
+- Retention periods for attendance, absence, medical and training records, and a confidential-records access review for HR.

@@ -66,3 +66,19 @@ Which role can do what is stored as data, not code. HR can see the matrix. The d
 ## Bank holidays (Settings → Bank holidays)
 
 England and Wales bank holidays for 2025 to 2028, from GOV.UK (checked 16 Dec 2026).
+
+## HR programme settings (Settings → General), all examples until Ashmere confirms them
+
+| Setting | Example value | What it does |
+|---|---|---|
+| attendance.clock_in_window_minutes | 30 | How early before a published shift the person can clock in for it |
+| attendance.late_after_minutes | 5 | Clock-in more than this after the shift start is flagged late |
+| attendance.early_leave_after_minutes | 5 | Clock-out more than this before the shift end is flagged early |
+| attendance.extra_time_after_minutes | 15 | Worked time beyond planned paid time by more than this is flagged as extra time |
+| attendance.missing_clock_out_after_minutes | 60 | Alert if still clocked in this long after the shift ended |
+| absence.long_term_after_days | 28 | Absences this long are listed as long absences in reports (no other effect) |
+| leave.overlap_scope | department | Overlap warnings compare with the same home and department, or the whole home |
+| training.expiry_warning_days | 60 | Training expiring within this many days shows as due soon |
+| training.rota_check | warning | A missing or expired course or competency linked to a rota duty: off, warning (needs a reason) or block |
+
+Training courses, requirements by role, renewal intervals and competencies are set in HR → Training → Courses & competencies. No renewal interval is set in the example data. Absence types are reference data (sickness, unauthorised, other authorised: examples). Holiday entitlement and carry-over are entered per person by HR (HR → Holiday → Entitlements & carry-over).

@@ -34,7 +34,7 @@ PostgreSQL 18 (embedded in .data/postgres, or any server via DATABASE_URL)
 
 ## Database
 
-45 tables, created by `db/migrations/001_init.sql` (stage 1) and `002_employee_records.sql` (stage 2), applied automatically on start; migrations are tracked in `schema_migration`.
+57 tables, created by `db/migrations/001_init.sql` (stage 1), `002_employee_records.sql` (stage 2), `003_hr_programme.sql` and `004_attendance_missed_clock_out.sql` (stage 3), applied automatically on start. Stage 3 server code is in `server/src/hr/` (attendance, absence, holiday, training) with routes in `server/src/routes/hr.ts`; screens in `web/src/pages/hr/` and `web/src/staff/Hr.tsx`; migrations are tracked in `schema_migration`.
 
 | Area | Tables |
 |---|---|

@@ -1,15 +1,15 @@
 # Testing
 
-| Suite | Command | What it covers | Result (16 Dec 2026) |
+| Suite | Command | What it covers | Result (16 Dec 2026, stage 3) |
 |---|---|---|---|
 | Type checks | `npm run typecheck` | Server and web TypeScript | Pass |
-| Unit | `npm run test:unit` | Time and clock changes, overnight shifts, breaks, payroll calendar and bank holidays, every allocation check and restriction, overtime labels; employee-record checks, leave year, password rules, fictional-data guard | 41 passed |
-| Integration | `npm run test:integration` | The API and database together, as each role, for all 22 scenarios plus security; Employee Records and Staff App | 139 passed |
-| Persistence | `npm run test:persistence` | A setting change and a new employee record (with contacts and history) survive a normal restart and an abrupt stop; a reset restores the fictional data | 10 checks passed |
-| End-to-end | `npm run test:e2e` | The real Management Website and Staff App in Chrome, scenario by scenario; then a new starter from HR to Staff App to holiday approval | 18 passed (14 for the 22 scenarios, 4 for stage 2) |
+| Unit | `npm run test:unit` | Time and clock changes, overnight shifts, breaks, payroll calendar and bank holidays, every allocation check and restriction, overtime labels; employee-record checks, leave year, password rules, fictional-data guard; attendance flags, training and competency states, the rota training check | 51 passed |
+| Integration | `npm run test:integration` | The API and database together, as each role, for all 22 scenarios plus security; Employee Records and Staff App; attendance, absence, holiday and training (stage 3) | 164 passed |
+| Persistence | `npm run test:persistence` | A setting change and a new employee record (with contacts and history) survive a normal restart and an abrupt stop; a reset restores the fictional data | 13 checks passed (now including an absence with its HR-only reason, a carry-over and a training record) |
+| End-to-end | `npm run test:e2e` | The real Management Website and Staff App in Chrome, scenario by scenario; then a new starter from HR to Staff App to holiday approval; then clocking, sickness, holiday cancellation and certificate checks | 24 passed (14 for the 22 scenarios, 4 for stage 2, 6 for stage 3) |
 | Everything | `npm run test:all` | All of the above, with a fresh build | |
 
-Unit and integration tests run with `npm test` (180 tests). With end-to-end, 198 automated tests in all, plus 10 persistence checks. Integration tests start their own embedded database in `.data/test-postgres` and reload the fictional organisation for each test file. End-to-end tests start the app on port 4310 with its own database in `.data/e2e-postgres`. Neither touches the data you use when running the app.
+Unit and integration tests run with `npm test` (215 tests). With end-to-end, 239 automated tests in all, plus 13 persistence checks. Integration tests start their own embedded database in `.data/test-postgres` and reload the fictional organisation for each test file. End-to-end tests start the app on port 4310 with its own database in `.data/e2e-postgres`. Neither touches the data you use when running the app.
 
 The first end-to-end run needs a browser: `npx playwright install chromium`, or point `PW_CHROME` at an installed Chrome (`set PW_CHROME=C:\Program Files\Google\Chrome\Application\chrome.exe`).
 
@@ -61,7 +61,21 @@ The integration tests pin the clock to 10:00 London time on the day they run, so
 | Links to the rota | `records.test.ts` (unit) and `employees.test.ts` (holiday, status, availability) |
 | Notifications ready for push | `employees.test.ts` "in-app notifications are delivered; push stays queued" |
 
+## Stage 3 tests (HR programme)
+
+| Area | Tests (`tests/integration/hr.test.ts`, `tests/unit/hr.test.ts`, `tests/e2e/hr-programme.spec.ts`) |
+|---|---|
+| Attendance | On-time clock in and out with the rota shift unchanged; late flagged and the home's managers told (not other homes); no-shift clock-in needs a reason; extra time must be accepted or not; nobody reviews their own; missing clock-out alert and setting aside; corrections accepted and declined; who can see attendance |
+| Absence | Staff App sickness creates the absence, vacates shifts and tells managers; confidential reason and fit notes HR-only, viewing audited; staff see their own without detail and nobody else's; extending, returning and return-to-work rules; reports scoped by home |
+| Holiday | Approved holiday blocks allocation (ON_LEAVE); cancellation only with manager agreement, still counted until then; overlap and staffing checks; calendar visibility; carry-over by HR only, in the balance, audited |
+| Training | Matrix scope by role; certificate upload, no self-verification, verification recorded; rejection needs a reason and tells the person; no renewal interval until set (with a reason); rota training check warning / block / off; competency assessed by someone else; one record across homes |
+| Browser | Clock in and out then manager review; sickness to HR with the confidential part hidden from the manager; holiday cancellation agreed; certificate upload and verification; calendar and reports; staff blocked from management screens |
+
 ## Defects found by testing and fixed
+
+- Stage 3: a forgotten clock-out blocked the person from clocking in for their next shift. Fixed: the old record is set aside and stays flagged (migration 004).
+- Stage 3: the training tab on a profile failed with a database parameter error. Fixed.
+- Stage 3: the Staff App holiday page broke when a hook was declared after an early return. Fixed.
 
 1. *High*: "Positions from usual pattern" created only the first position on each day. Fixed and covered by a test.
 2. *High*: a refused (invalid) swap request lost its audit record because the record was rolled back with the error. Fixed: refusals are committed to the audit history.
