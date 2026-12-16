@@ -42,7 +42,7 @@ export function SwapsPage() {
               {s.evaluation.warnings.length > 0 && <div className="alert warn" style={{ flexDirection: 'column' }}><strong>Warnings (a reason is needed to approve):</strong><ul>{s.evaluation.warnings.map((w: string, i: number) => <li key={i}>{w}</li>)}</ul></div>}
               {s.canDecide && (
                 <div className="row">
-                  <input style={{ flex: 1 }} placeholder={s.evaluation.valid ? 'Reason or note (required to reject)' : 'Reason for rejecting (required)'} value={reasons[s.id] ?? ''} onChange={(e) => setReasons({ ...reasons, [s.id]: e.target.value })} aria-label="Decision reason" />
+                  <input style={{ flex: 1 }} placeholder={!s.evaluation.valid ? 'Reason for rejecting (required)' : s.evaluation.warnings.length ? 'Reason (required: see warnings above)' : 'Note (optional; required to reject)'} value={reasons[s.id] ?? ''} onChange={(e) => setReasons({ ...reasons, [s.id]: e.target.value })} aria-label="Decision reason" />
                   <button className="btn primary" disabled={!s.evaluation.valid} onClick={() => decide(s.id, true)}>Approve swap</button>
                   <button className="btn danger" onClick={() => decide(s.id, false)}>Reject</button>
                 </div>

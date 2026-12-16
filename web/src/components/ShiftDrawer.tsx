@@ -43,6 +43,7 @@ export function ShiftDrawer({ shiftId, onClose, onChanged }: { shiftId: number; 
   const [times, setTimes] = useState<{ start: string; end: string; unpaid: number; reason: string } | null>(null);
   const [actual, setActual] = useState<{ start: string; end: string; unpaid: number } | null>(null);
   const [reason, setReason] = useState('');
+  const [delReason, setDelReason] = useState('');
   const [err, setErr] = useState<unknown>(null);
   if (error) return <Drawer title="Shift" onClose={onClose}><ErrorBox error={error} /></Drawer>;
   if (!data) return <Drawer title="Shift" onClose={onClose}><Loading /></Drawer>;
@@ -112,8 +113,8 @@ export function ShiftDrawer({ shiftId, onClose, onChanged }: { shiftId: number; 
             <div className="card">
               <h3>Remove this position</h3>
               <p className="small muted">Use this when the position is not needed (for example a planned staffing change). To record why the staffing differs from the usual pattern, add a variation reason on the coverage row.</p>
-              <div className="row"><input placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} style={{ flex: 1 }} aria-label="Reason for deleting" />
-                <button className="btn danger" disabled={!reason.trim()} onClick={() => run(() => del(`/shifts/${s.id}`, { reason }), 'Shift removed from the rota.').then(onClose)}>Delete shift</button></div>
+              <div className="row"><input placeholder="Reason (required)" value={delReason} onChange={(e) => setDelReason(e.target.value)} style={{ flex: 1 }} aria-label="Reason for deleting" />
+                <button className="btn danger" disabled={!delReason.trim()} onClick={() => run(() => del(`/shifts/${s.id}`, { reason: delReason }), 'Shift removed from the rota.').then(onClose)}>Delete shift</button></div>
             </div>
           )}
         </div>

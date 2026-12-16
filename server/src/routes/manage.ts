@@ -420,7 +420,7 @@ export async function manageRoutes(app: FastifyInstance) {
         FROM audit_event a LEFT JOIN location l ON l.id=a.location_id
         WHERE ($1::int IS NULL OR a.location_id=$1) AND ($2::int[] IS NULL OR a.location_id = ANY($2))
           AND ($3::text IS NULL OR a.action LIKE $3 || '%') AND ($4::text IS NULL OR a.entity_type=$4) AND ($5::text IS NULL OR a.entity_id=$5)
-          AND ($6::text IS NULL OR a.summary ILIKE '%' || $6 || '%' OR a.actor_name ILIKE '%' || $6 || '%')
+          AND ($6::text IS NULL OR a.summary ILIKE '%' || $6 || '%' OR a.actor_name ILIKE '%' || $6 || '%' OR a.reason ILIKE '%' || $6 || '%')
           AND ($7::date IS NULL OR a.occurred_at >= $7::date) AND ($8::date IS NULL OR a.occurred_at < $8::date + 1)
         ORDER BY a.id DESC LIMIT $9`, [qy.location ?? null, scopeSql(scope), qy.action || null, qy.entity || null, qy.entityId || null, qy.q || null, qy.from ?? null, qy.to ?? null, qy.limit]);
   });

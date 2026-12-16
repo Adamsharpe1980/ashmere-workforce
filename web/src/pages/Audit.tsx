@@ -4,7 +4,7 @@ import { useApp } from '../app-context';
 import { fmtDateTime } from '../format';
 import { Empty, ErrorBox, Loading, useLoad } from '../components/ui';
 
-const AREAS = [['', 'Everything'], ['shift.', 'Shifts'], ['rota.', 'Rota and publishing'], ['sickness', 'Sickness'], ['cover.', 'Cover requests'], ['swap.', 'Swaps'], ['crosshome.', 'Cross-home authorisation'], ['restriction', 'Restrictions'], ['callout.', 'Call-outs'], ['actual.', 'Actual hours'], ['settings.', 'Settings'], ['permissions.', 'Permissions'], ['staffing.', 'Staffing guides'], ['auth.', 'Sign-ins'], ['user.', 'User accounts']];
+const AREAS = [['', 'Everything'], ['shift.', 'Shifts'], ['rota.', 'Rota and publishing'], ['absence.', 'Sickness'], ['help.', 'Help requests'], ['cover.', 'Cover requests'], ['swap.', 'Swaps'], ['crosshome.', 'Cross-home authorisation'], ['restriction', 'Restrictions'], ['callout.', 'Call-outs'], ['actual.', 'Actual hours'], ['settings.', 'Settings'], ['permissions.', 'Permissions'], ['staffing.', 'Staffing guides'], ['auth.', 'Sign-ins'], ['user.', 'User accounts']];
 
 export function AuditPage() {
   const { homes } = useApp();
@@ -19,7 +19,7 @@ export function AuditPage() {
         <div className="form-grid">
           <label className="field">Home<select value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })}><option value="">All I can see</option>{homes.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></label>
           <label className="field">Area<select value={f.action} onChange={(e) => setF({ ...f, action: e.target.value })}>{AREAS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-          <label className="field">Search<input value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="Name or text" /></label>
+          <label className="field">Search<input value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="Name, text or reason" /></label>
           <label className="field">From<input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
           <label className="field">To<input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
         </div>
