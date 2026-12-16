@@ -74,7 +74,7 @@ test('Scenario 3: edit a published shift; the person is notified and it is marke
   await mgr.getByLabel('Reason', { exact: true }).fill('Finishing early for training');
   await mgr.getByRole('button', { name: 'Save times' }).click();
   await toast(mgr, 'Shift times updated.');
-  await expect(mgr.getByText('Changed since publishing')).toBeVisible();
+  await expect(mgr.getByText('Changed since publishing', { exact: true })).toBeVisible();
   await mgr.getByRole('button', { name: /History/ }).click();
   await expect(mgr.getByText('Reason: Finishing early for training')).toBeVisible();
   await mgr.keyboard.press('Escape');
