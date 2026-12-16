@@ -10,7 +10,7 @@ export function EmployeesPage() {
   const { home } = useApp();
   const [all, setAll] = useState(false);
   const [filter, setFilter] = useState('');
-  const { data, error } = useLoad(() => api<any[]>(`/employees${all ? '' : `?location=${home}`}`), [home, all]);
+  const { data, error } = useLoad(() => api<any[]>(`/employees${all || !home ? '' : `?location=${home}`}`), [home, all]);
   const rows = (data ?? []).filter((e) => !filter || `${e.name} ${e.job_title} ${e.employee_no}`.toLowerCase().includes(filter.toLowerCase()));
   return (
     <>

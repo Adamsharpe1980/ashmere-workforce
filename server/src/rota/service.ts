@@ -270,11 +270,13 @@ export async function fillFromGuide(c: pg.PoolClient, user: CurrentUser, locatio
   const guides = await q(c, `SELECT g.*, st.start_time, st.end_time, st.handover_minutes, st.paid_break_minutes, st.unpaid_break_minutes, st.rota_section
       FROM staffing_guide g JOIN shift_type st ON st.id = g.shift_type_id WHERE g.location_id=$1 AND st.is_active AND st.rota_section = ANY($2) ORDER BY st.sort_order`, [locationId, sections]);
   let created = 0;
+  // Days that already have shifts in a section are left alone (decided before anything is added)
+  const occupied = new Set((await q(c, `SELECT DISTINCT shift_date || ':' || rota_section AS k FROM shift WHERE location_id=$1 AND shift_date BETWEEN $2 AND $3 AND deleted_at IS NULL`,
+    [locationId, monday, addDays(monday, 6)])).map((r) => r.k));
   for (let i = 0; i < 7; i++) {
     const date = addDays(monday, i);
     for (const g of guides) {
-      const exists = await one(c, `SELECT 1 FROM shift WHERE location_id=$1 AND shift_date=$2 AND rota_section=$3 AND deleted_at IS NULL LIMIT 1`, [locationId, date, g.rota_section]);
-      if (exists) continue;
+      if (occupied.has(`${date}:${g.rota_section}`)) continue;
       const times = shiftInstants(date, g.start_time, g.end_time);
       if (times.startAt.getTime() < now().getTime()) continue;
       for (let n = 0; n < g.usual_count; n++) {

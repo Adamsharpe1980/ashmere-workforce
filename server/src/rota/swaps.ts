@@ -90,7 +90,8 @@ export async function requestSwap(c: pg.PoolClient, user: CurrentUser, input: { 
   if (!ev.valid) {
     await audit(c, user, { action: 'swap.refused_invalid', entityType: 'shift', entityId: mine.id, locationId: mine.locationId,
       summary: `Swap request refused by the system: ${user.displayName} with ${theirs.employeeName}`, after: { reasons: ev.reasons } });
-    throw new HttpError(422, 'This swap is not allowed.', { reasons: ev.reasons });
+    // Returned rather than thrown so the refusal's audit record is committed
+    return { refused: true as const, reasons: ev.reasons };
   }
   const dup = await one(c, `SELECT id FROM swap_request WHERE requester_shift_id=$1 AND status IN ('awaiting_colleague','awaiting_manager')`, [mine.id]);
   if (dup) throw new HttpError(409, 'You already have a swap request open for this shift.');
@@ -100,7 +101,7 @@ export async function requestSwap(c: pg.PoolClient, user: CurrentUser, input: { 
     summary: `${user.displayName} asked ${theirs.employeeName} to swap ${mine.date} ${mine.start}–${mine.end} for ${theirs.date} ${theirs.start}–${theirs.end}`, reason: input.note });
   await notifyEmployee(c, theirs.employeeId, 'swap.request', 'Shift swap request',
     `${user.displayName} would like to swap their ${mine.locationName} shift on ${mine.date} ${mine.start}–${mine.end} for your shift on ${theirs.date} ${theirs.start}–${theirs.end}. Accept or decline in Swaps.`, { swapId: sw!.id });
-  return { id: sw!.id };
+  return { id: sw!.id, refused: false as const };
 }
 
 export async function colleagueRespond(c: pg.PoolClient, user: CurrentUser, swapId: number, accept: boolean) {

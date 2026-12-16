@@ -22,7 +22,7 @@ export async function authRoutes(app: FastifyInstance) {
     const fail = async (msg = 'Email or password not recognised.') => {
       if (u) {
         const failures = u.failed_attempts + 1;
-        await db.query(`UPDATE user_account SET failed_attempts=$2, locked_until = CASE WHEN $2 >= $3 THEN now() + ($4 || ' minutes')::interval ELSE locked_until END WHERE id=$1`, [u.id, failures, MAX_FAILURES, LOCK_MINUTES]);
+        await db.query(`UPDATE user_account SET failed_attempts=$2::int, locked_until = CASE WHEN $2::int >= $3::int THEN now() + make_interval(mins => $4::int) ELSE locked_until END WHERE id=$1`, [u.id, failures, MAX_FAILURES, LOCK_MINUTES]);
         await audit(db, { id: u.id, displayName: u.display_name }, { action: failures >= MAX_FAILURES ? 'auth.locked' : 'auth.failed', entityType: 'user_account', entityId: u.id, summary: failures >= MAX_FAILURES ? `Account locked after ${failures} failed sign-ins` : 'Failed sign-in' });
       }
       throw new HttpError(401, msg);
@@ -31,7 +31,7 @@ export async function authRoutes(app: FastifyInstance) {
     if (u.locked_until && new Date(u.locked_until) > new Date()) throw new HttpError(423, `This account is locked after too many attempts. Try again after ${LOCK_MINUTES} minutes or ask an administrator.`);
     if (!verifyPassword(body.password, u.password_hash)) return fail();
     const token = newToken();
-    await db.query(`INSERT INTO user_session (token_hash, user_id, expires_at) VALUES ($1,$2, now() + ($3 || ' hours')::interval)`, [sha256(token), u.id, config.sessionHours]);
+    await db.query(`INSERT INTO user_session (token_hash, user_id, expires_at) VALUES ($1,$2, now() + make_interval(hours => $3::int))`, [sha256(token), u.id, config.sessionHours]);
     await db.query(`UPDATE user_account SET failed_attempts=0, locked_until=NULL, last_login_at=now() WHERE id=$1`, [u.id]);
     await audit(db, { id: u.id, displayName: u.display_name }, { action: 'auth.login', entityType: 'user_account', entityId: u.id, summary: 'Signed in' });
     reply.setCookie(SESSION_COOKIE, token, { path: '/', httpOnly: true, sameSite: 'strict', secure: false, maxAge: config.sessionHours * 3600 });

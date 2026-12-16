@@ -21,6 +21,9 @@ export async function recordCallOut(c: pg.PoolClient, user: CurrentUser, input: 
   if (!input.reason.trim()) throw new HttpError(400, 'Please give the reason for the call-out.');
   if (!input.authorisedByName.trim()) throw new HttpError(400, 'Please record who authorised the call-out.');
   const loc = await one(c, `SELECT name FROM location WHERE id=$1`, [input.locationId]);
+  if (!loc) throw new HttpError(404, 'Home not found.');
+  const authorised = await one(c, `SELECT 1 FROM employee_location_authorisation WHERE employee_id=$1 AND location_id=$2 AND withdrawn_at IS NULL`, [emp.id, input.locationId]);
+  if (!authorised) throw new HttpError(409, `${emp.name} is not authorised to work at ${loc.name}.`);
   const t = shiftInstants(input.date, input.start, input.end);
   // Warn if the call-out overlaps the person's normal fixed hours
   const pat = await one(c, `SELECT start_time, end_time FROM fixed_working_pattern WHERE employee_id=$1 AND weekday=$2`, [emp.id, isoWeekday(input.date)]);

@@ -7,6 +7,7 @@ import { SHIFT_SELECT, shiftDto } from '../rota/service.ts';
 import { createHelpRequest, respondToCover } from '../rota/cover.ts';
 import { cancelSwap, colleagueRespond, listSwaps, requestSwap, swapOptions } from '../rota/swaps.ts';
 import { idParam, staffOf, zDate, zId } from './util.ts';
+import { HttpError } from '../auth/permissions.ts';
 
 /** Staff App: staff see their own PUBLISHED shifts only. */
 export async function staffRoutes(app: FastifyInstance) {
@@ -45,7 +46,9 @@ export async function staffRoutes(app: FastifyInstance) {
   app.get('/shifts/:id/swap-options', async (req) => swapOptions(db(), staffOf(req), idParam(req)));
   app.post('/swaps', async (req) => {
     const b = z.object({ myShiftId: zId, colleagueShiftId: zId, note: z.string().max(300).optional() }).parse(req.body);
-    return tx((c) => requestSwap(c, staffOf(req), b));
+    const r = await tx((c) => requestSwap(c, staffOf(req), b));
+    if (r.refused) throw new HttpError(422, 'This swap is not allowed.', { reasons: r.reasons });
+    return { id: r.id };
   });
   app.get('/swaps', async (req) => {
     const u = staffOf(req);

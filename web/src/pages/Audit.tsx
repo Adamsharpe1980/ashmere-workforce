@@ -10,7 +10,7 @@ export function AuditPage() {
   const { homes } = useApp();
   const [f, setF] = useState({ location: '', action: '', q: '', from: '', to: '' });
   const [applied, setApplied] = useState(f);
-  const { data, error } = useLoad(() => api<any[]>(`/audit${qs({ ...applied, limit: 300 })}`), [JSON.stringify(applied)]);
+  const { data, error } = useLoad(() => api<any[]>(`/audit?${qs({ ...applied, limit: 300 })}`), [JSON.stringify(applied)]);
   const [open, setOpen] = useState<number | null>(null);
   return (
     <>

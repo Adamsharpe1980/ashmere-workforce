@@ -36,7 +36,7 @@ export function Login() {
           <ErrorBox error={error} />
           <label className="field">Email<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
           <label className="field">Password<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
-          <button className="btn primary sbig" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          <button type="submit" className="btn primary sbig" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
           {meta?.testAccounts && (
             <div className="card" style={{ marginTop: 8 }}>
               <h3>Fictional test accounts</h3>

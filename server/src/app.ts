@@ -68,7 +68,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
 
   // Serve the built web app (Management Website and Staff App)
   if (fs.existsSync(path.join(config.webDist, 'index.html'))) {
-    await app.register(fstatic, { root: config.webDist, prefix: '/', wildcard: false });
+    await app.register(fstatic, { root: config.webDist, prefix: '/', wildcard: true });
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api/')) return reply.status(404).send({ error: 'Not found' });
       return reply.type('text/html').send(fs.readFileSync(path.join(config.webDist, 'index.html')));
