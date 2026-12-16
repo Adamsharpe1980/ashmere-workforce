@@ -80,5 +80,9 @@ England and Wales bank holidays for 2025 to 2028, from GOV.UK (checked 16 Dec 20
 | leave.overlap_scope | department | Overlap warnings compare with the same home and department, or the whole home |
 | training.expiry_warning_days | 60 | Training expiring within this many days shows as due soon |
 | training.rota_check | warning | A missing or expired course or competency linked to a rota duty: off, warning (needs a reason) or block |
+| compliance.rota_check | warning | A staff check the person's role needs (for example DBS or right to work) is missing, expired, pending or needs HR review: off, warning (needs a reason) or block |
+| reviews.due_soon_days | 14 | Probation ends, next supervision and appraisal dates, and staff check recheck or expiry dates within this many days show as due soon |
 
 Training courses, requirements by role, renewal intervals and competencies are set in HR → Training → Courses & competencies. No renewal interval is set in the example data. Absence types are reference data (sickness, unauthorised, other authorised: examples). Holiday entitlement and carry-over are entered per person by HR (HR → Holiday → Entitlements & carry-over).
+
+Stage 4 reference data, all marked Example: staff check types (DBS, right to work, references, driving licence) and the job roles that need them (People management → Staff checks → Check types); the new starter checklist items; the three placeholder policies. No probation length, supervision or appraisal frequency, check recheck interval or sign-off deadline is set anywhere: each is entered on the record.

@@ -33,7 +33,7 @@ export async function adminRoutes(app: FastifyInstance) {
       if (key === 'notifications.channels' && !['in_app', 'in_app_and_push'].includes(b.value)) throw new HttpError(400, 'Not a valid option.');
       if (key === 'leave.year_start' && !/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(String(b.value))) throw new HttpError(400, 'Use MM-DD, for example 04-01 for 1 April.');
       if (key === 'leave.overlap_scope' && !['department', 'home'].includes(b.value)) throw new HttpError(400, 'Not a valid option.');
-      if (key === 'training.rota_check' && !['off', 'warning', 'block'].includes(b.value)) throw new HttpError(400, 'Not a valid option.');
+      if ((key === 'training.rota_check' || key === 'compliance.rota_check') && !['off', 'warning', 'block'].includes(b.value)) throw new HttpError(400, 'Not a valid option.');
       if (key.startsWith('attendance.') && (b.value > 240)) throw new HttpError(400, 'Choose up to 240 minutes.');
       if (key === 'documents.max_upload_mb' && (b.value < 1 || b.value > 20)) throw new HttpError(400, 'Choose between 1 and 20 MB.');
       await c.query(`UPDATE setting SET value=$2, updated_by=$3, updated_at=now() WHERE key=$1`, [key, JSON.stringify(b.value), u.id]);

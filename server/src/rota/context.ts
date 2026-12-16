@@ -3,6 +3,7 @@ import { q, one } from '../db/pool.ts';
 import { addDays } from '../lib/time.ts';
 import type { EmpCtx, TargetShift } from './checks.ts';
 import { dutyGaps } from '../hr/training.ts';
+import { complianceGaps } from '../hr/compliance.ts';
 
 /** Load allocation context for several employees around a date window. */
 export async function loadEmpCtx(db: Db, employeeIds: number[], fromDate: string, toDate: string, excludeShiftIds: number[] = []): Promise<Map<number, EmpCtx>> {
@@ -37,6 +38,7 @@ export async function loadEmpCtx(db: Db, employeeIds: number[], fromDate: string
     out.get(r.employee_id)!.leave!.push({ startDate: r.start_date, endDate: r.end_date });
   }
   for (const [id, gaps] of await dutyGaps(db, employeeIds, fromDate)) out.get(id)!.dutyGaps = gaps;
+  for (const [id, gaps] of await complianceGaps(db, employeeIds, fromDate)) out.get(id)!.complianceGaps = gaps;
   for (const r of await q(db, `SELECT employee_id, weekday, state, earliest, latest FROM availability WHERE employee_id = ANY($1)`, [employeeIds])) {
     out.get(r.employee_id)!.availability!.push({ weekday: r.weekday, state: r.state, earliest: r.earliest, latest: r.latest });
   }

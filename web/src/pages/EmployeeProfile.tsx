@@ -8,13 +8,14 @@ import { GrantModal, KINDS, RestrictionModal, WEEKDAYS, WithdrawModal } from './
 import { STATUS, StatusPill } from './Employees';
 import { AbsenceTable, RecordAbsenceModal } from './hr/Absence';
 import { EmployeeTrainingTab } from './hr/Training';
+import { EmployeeChecksTab, EmployeeReviewsTab } from './hr/People';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const ACCESS: Record<string, string> = { employee: 'Employee, managers and HR', managers: 'Managers and HR', hr: 'HR only' };
 const HISTORY_TYPE: Record<string, string> = { started: 'Started', job: 'Job role', base_home: 'Base home', hours: 'Hours', contract: 'Contract', status: 'Status', left: 'Leaving', returned: 'Returned' };
 export const LEAVE_STATUS: Record<string, [string, string]> = { requested: ['Waiting for a decision', 'warn'], approved: ['Approved', 'ok'], declined: ['Declined', 'bad'], cancelled: ['Cancelled', ''], cancellation_requested: ['Approved: cancellation asked', 'info'] };
 
-const TABS: [string, string][] = [['overview', 'Overview'], ['personal', 'Personal & contacts'], ['availability', 'Availability & pattern'], ['holiday', 'Holiday'], ['absence', 'Absence'], ['training', 'Training'], ['documents', 'Documents'], ['access', 'Sign-in & access'], ['history', 'History']];
+const TABS: [string, string][] = [['overview', 'Overview'], ['personal', 'Personal & contacts'], ['availability', 'Availability & pattern'], ['holiday', 'Holiday'], ['absence', 'Absence'], ['training', 'Training'], ['reviews', 'Probation & reviews'], ['checks', 'Checks & starter'], ['documents', 'Documents'], ['access', 'Sign-in & access'], ['history', 'History']];
 
 export function EmployeePage() {
   const { id } = useParams();
@@ -27,7 +28,7 @@ export function EmployeePage() {
   if (!data) return <Loading />;
   const e = data.employee;
   const visible = TABS.filter(([k]) => k === 'overview' || k === 'availability' || k === 'history'
-    || (k === 'personal' && data.personal) || (k === 'holiday' && data.leave) || (k === 'absence' && (can('absence.view') || can('absence.record'))) || (k === 'training' && can('training.view')) || (k === 'documents' && data.documents) || (k === 'access' && data.can.access));
+    || (k === 'personal' && data.personal) || (k === 'holiday' && data.leave) || (k === 'absence' && (can('absence.view') || can('absence.record'))) || (k === 'training' && can('training.view')) || (k === 'reviews' && can('review.view')) || (k === 'checks' && (can('compliance.view') || can('employee.view'))) || (k === 'documents' && data.documents) || (k === 'access' && data.can.access));
   const done = () => { setDialog(null); reload(); };
   return (
     <>
@@ -46,6 +47,8 @@ export function EmployeePage() {
       {tab === 'holiday' && data.leave && <HolidayTab data={data} reload={reload} />}
       {tab === 'absence' && <AbsenceTab employee={e} />}
       {tab === 'training' && <EmployeeTrainingTab employeeId={e.id} name={e.name} />}
+      {tab === 'reviews' && <EmployeeReviewsTab employeeId={e.id} name={e.name} />}
+      {tab === 'checks' && <EmployeeChecksTab employeeId={e.id} name={e.name} />}
       {tab === 'documents' && data.documents && <DocumentsTab data={data} reload={reload} />}
       {tab === 'access' && data.can.access && <AccessTab data={data} reload={reload} />}
       {tab === 'history' && <HistoryTab data={data} />}

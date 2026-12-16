@@ -72,3 +72,19 @@ Owner decisions for this stage are listed in [HR-PROGRAMME.md](HR-PROGRAMME.md#o
 | C5 | Training was built from the master brief because the separate specification had not arrived. | To review when it arrives |
 | C6 | Example courses, role requirements and competencies are loaded so the screens can be tried. They are marked Example and are not Ashmere requirements. | HR → Training → Courses & competencies |
 | C7 | Finance can see attendance (for pay periods) but not absence or training. | Settings → Permissions |
+
+## Stage 4 assumptions (people management)
+
+Owner decisions for this stage are listed in [PEOPLE-MANAGEMENT.md](PEOPLE-MANAGEMENT.md#owner-decisions-this-stage-needs).
+
+| Ref | Assumption | Where to change it |
+|---|---|---|
+| D1 | The next supervision or appraisal date, the probation end date, check recheck dates and policy sign-by dates are entered on each record; none is calculated. | Design (a frequency setting can be added once Ashmere sets one) |
+| D2 | Private notes from meetings are for managers and HR only and never reach the Staff App. The shared summary is fixed once the employee acknowledges it. | Design |
+| D3 | Check references, HR notes and scans are HR only (compliance.manage). Managers and the training lead see status only. | Settings → Permissions |
+| D4 | Check types and the roles that need them (DBS and right to work for every home role) are examples. | People management → Staff checks → Check types |
+| D5 | A required check that is missing, expired, pending or needs HR review gives a rota warning (example setting). A recheck that is overdue does not. | Settings: compliance.rota_check |
+| D6 | Policies apply to everyone unless job roles are chosen. A new version needs confirming again. | Policy page |
+| D7 | Recruitment stages and the new starter checklist are examples. Creating the employee record needs HR (employee.manage). | Design / Settings → Permissions |
+| D8 | Home Managers can manage recruitment for their home; Deputies can view it. A separate Recruitment administrator role is offered. | Settings → Permissions |
+| D9 | Policy text in the test data is placeholder text and says so; no Ashmere policy wording was written. | Replace with Ashmere's own policies |

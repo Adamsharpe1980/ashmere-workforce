@@ -43,6 +43,8 @@ export interface EmpCtx {
   shifts: ShiftLite[];
   /** Rota duties the person has no valid training or competency for (courses and competencies linked to a duty) */
   dutyGaps?: { duty: string; what: string }[];
+  /** Required staff checks (DBS, right to work...) that are not in place */
+  complianceGaps?: string[];
 }
 
 export interface RestrictionCtx {
@@ -167,6 +169,11 @@ export function runChecks(e: EmpCtx, s: TargetShift, settings: Settings): CheckR
     for (const g of (e.dutyGaps ?? []).filter((x) => s.dutyTags.includes(x.duty))) {
       add('TRAINING_GAP', settings.trainingRotaCheck === 'block' ? 'block' : 'warning', `${g.duty}: ${e.name} has no valid ${g.what}.`);
     }
+  }
+
+  // Staff checks required for the job role (setting: off, warning or block)
+  if (settings.complianceRotaCheck && settings.complianceRotaCheck !== 'off' && e.complianceGaps?.length) {
+    add('COMPLIANCE_GAP', settings.complianceRotaCheck === 'block' ? 'block' : 'warning', `${e.name}: ${e.complianceGaps.join(', ')} not in place.`);
   }
 
   // Availability the person has given: a warning, never a block

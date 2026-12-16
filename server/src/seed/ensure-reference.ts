@@ -1,6 +1,6 @@
 import type { Db } from '../db/pool.ts';
 import { one } from '../db/pool.ts';
-import { ABSENCE_TYPES, DOCUMENT_CATEGORIES, NEW_PERMISSION_GRANTS, PERMISSIONS, ROLES, SETTINGS } from './reference.ts';
+import { ABSENCE_TYPES, COMPLIANCE_TYPES, ONBOARDING_TEMPLATE, DOCUMENT_CATEGORIES, NEW_PERMISSION_GRANTS, PERMISSIONS, ROLES, SETTINGS } from './reference.ts';
 
 /**
  * Bring reference data on an existing database up to date after an upgrade: new permissions (with their default
@@ -37,6 +37,17 @@ export async function ensureCategoriesAndSettings(db: Db) {
   }
   for (const t of ABSENCE_TYPES) {
     await db.query(`INSERT INTO absence_type (code, name, is_sickness, needs_return_to_work, is_example, sort_order) VALUES ($1,$2,$3,$4,true,$5) ON CONFLICT (code) DO NOTHING`, [t.code, t.name, t.sickness, t.rtw, t.sort]);
+  }
+  for (const t of COMPLIANCE_TYPES) {
+    const ins = await db.query(`INSERT INTO compliance_type (code, name, description, has_reference, is_example, sort_order) VALUES ($1,$2,$3,$4,true,$5) ON CONFLICT (code) DO NOTHING RETURNING code`, [t.code, t.name, t.description, t.reference, t.sort]);
+    if (ins.rowCount) for (const r of t.roles) {
+      await db.query(`INSERT INTO compliance_requirement (type_code, job_role_id, is_example) SELECT $1, id, true FROM job_role WHERE code=$2 ON CONFLICT DO NOTHING`, [t.code, r]);
+    }
+  }
+  if (!(await one(db, `SELECT 1 FROM onboarding_template_item LIMIT 1`))) {
+    for (const t of ONBOARDING_TEMPLATE) {
+      await db.query(`INSERT INTO onboarding_template_item (label, kind, ref, before_first_shift, is_example, sort_order) VALUES ($1,$2,$3,$4,true,$5)`, [t.label, t.kind, t.ref, t.beforeFirstShift, t.sort]);
+    }
   }
   for (const s of SETTINGS) {
     await db.query(`INSERT INTO setting (key, value, label, description, is_example, status_note) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (key) DO NOTHING`,

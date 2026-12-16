@@ -80,7 +80,7 @@ function EditSetting({ row, onClose, onDone }: any) {
     if (typeof row.value === 'number') value = Number(v);
     try { await put(`/settings/${row.key}`, { value, reason }); onDone(); } catch (e) { setErr(e); }
   };
-  const options = row.key === 'publication.method' ? ['A', 'B'] : row.key === 'rota.cross_home_mode' ? ['block', 'block_with_override'] : row.key === 'notifications.channels' ? ['in_app', 'in_app_and_push'] : row.key === 'leave.overlap_scope' ? ['department', 'home'] : row.key === 'training.rota_check' ? ['off', 'warning', 'block'] : null;
+  const options = row.key === 'publication.method' ? ['A', 'B'] : row.key === 'rota.cross_home_mode' ? ['block', 'block_with_override'] : row.key === 'notifications.channels' ? ['in_app', 'in_app_and_push'] : row.key === 'leave.overlap_scope' ? ['department', 'home'] : (row.key === 'training.rota_check' || row.key === 'compliance.rota_check') ? ['off', 'warning', 'block'] : null;
   return (
     <Modal title={`Change: ${row.label}`} onClose={onClose} footer={<ReasonFooter onClose={onClose} onSave={save} ok={reason.trim().length >= 3} />}>
       <ErrorBox error={err} /><p className="small">{row.description}</p>

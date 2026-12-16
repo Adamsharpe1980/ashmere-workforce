@@ -7,6 +7,8 @@ This prototype must not hold real staff information. Before a production version
 - Confirm legal working-time, rest and staffing requirements with a qualified adviser. The prototype deliberately contains none.
 - Data protection: a DPIA, retention periods for rota history, absence and audit records, employee documents, employment history and leavers' records, and who may see health-related information.
 - The stage 2 decisions D-E1 to D-E10 in [EMPLOYEE-RECORDS.md](EMPLOYEE-RECORDS.md).
+- The stage 4 decisions in [PEOPLE-MANAGEMENT.md](PEOPLE-MANAGEMENT.md), especially which staff checks each role needs, who may see check detail, and retention for meeting records, check scans and unsuccessful candidates.
+- Real policies must be uploaded by Ashmere; the placeholder policies in the test data must not be carried into a live system.
 
 ## Security
 - Hosting in a managed UK or EEA environment with HTTPS, backups, monitoring and point-in-time recovery.

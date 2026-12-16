@@ -296,3 +296,20 @@ table.t td.num, table.t th.num { text-align: right; font-variant-numeric: tabula
 .clock { text-align: center; }
 .clock .big { font-family: var(--font-heading); font-size: 2.2rem; font-weight: 700; color: var(--teal); }
 .clock .sbig { margin-top: 10px; }
+
+/* People management (stage 4) */
+.review-item { border-top: 1px solid var(--line); padding: 10px 0; }
+.review-item:first-of-type { border-top: 0; }
+.private-note { background: var(--warn-bg); border-left: 3px solid var(--warn-solid); padding: 6px 10px; margin-top: 6px; border-radius: 4px; }
+.private-note .tiny { color: var(--warn); font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.policy-body { white-space: pre-wrap; background: var(--bg, #f7f8f7); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; max-height: 360px; overflow: auto; font-size: .9rem; }
+.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 4px; min-width: 80px; }
+.bar > span { display: block; height: 100%; background: var(--leaf, var(--teal)); }
+tr.clickable { cursor: pointer; } tr.clickable:hover td { background: var(--teal-tint); }
+.pipeline { display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px; overflow-x: auto; }
+.pipe-col { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 8px; min-height: 120px; }
+.pipe-head { font-weight: 700; color: var(--teal); margin-bottom: 8px; font-size: .9rem; }
+.pipe-card { display: block; width: 100%; text-align: left; font: inherit; background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--leaf, var(--teal)); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; cursor: pointer; }
+.pipe-card:hover { border-color: var(--teal); }
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--teal); text-decoration: underline; cursor: pointer; }
+.policy-read { white-space: pre-wrap; font-size: .92rem; line-height: 1.5; }

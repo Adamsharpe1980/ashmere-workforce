@@ -23,6 +23,8 @@ export interface Settings {
   leaveOverlapScope: 'department' | 'home';
   trainingExpiryWarningDays: number;
   trainingRotaCheck: 'off' | 'warning' | 'block';
+  complianceRotaCheck: 'off' | 'warning' | 'block';
+  reviewsDueSoonDays: number;
 }
 
 export async function loadSettings(db: Db): Promise<Settings> {
@@ -51,6 +53,8 @@ export async function loadSettings(db: Db): Promise<Settings> {
     leaveOverlapScope: g('leave.overlap_scope', 'department'),
     trainingExpiryWarningDays: g('training.expiry_warning_days', 60),
     trainingRotaCheck: g('training.rota_check', 'warning'),
+    complianceRotaCheck: g('compliance.rota_check', 'warning'),
+    reviewsDueSoonDays: g('reviews.due_soon_days', 14),
   };
 }
 

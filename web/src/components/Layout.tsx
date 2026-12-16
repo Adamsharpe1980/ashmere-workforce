@@ -83,6 +83,14 @@ export function Layout() {
               {can('training.view') && <NavLink to="/training"><span className="ico">✓</span>Training{hrCounts.verify > 0 && <span className="count">{hrCounts.verify}</span>}</NavLink>}
             </div>
           )}
+          {(can('review.view') || can('compliance.view') || can('policy.view') || can('recruitment.view')) && (
+            <div className="nav-group"><div className="nav-label">People management</div>
+              {can('review.view') && <NavLink to="/reviews"><span className="ico">◎</span>Probation &amp; reviews</NavLink>}
+              {can('compliance.view') && <NavLink to="/compliance"><span className="ico">✔</span>Staff checks</NavLink>}
+              {can('policy.view') && <NavLink to="/policies"><span className="ico">§</span>Policies</NavLink>}
+              {can('recruitment.view') && <NavLink to="/recruitment"><span className="ico">✦</span>Recruitment</NavLink>}
+            </div>
+          )}
           {(can('callout.manage') || can('payroll.view') || can('employee.view')) && (
             <div className="nav-group"><div className="nav-label">People and hours</div>
               {can('employee.view') && <NavLink to="/employees"><span className="ico">☺</span>Employees</NavLink>}

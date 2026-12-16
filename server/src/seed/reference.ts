@@ -99,6 +99,14 @@ export const PERMISSIONS = [
   ['absence.view', 'View absence records and reports', 'See absence history, return-to-work records (operational parts) and absence reports', 'Absence and cover'],
   ['absence.confidential', 'See confidential absence information', 'Confidential sickness reasons, confidential return-to-work notes and medical documents (every view is logged)', 'Absence and cover'],
   ['leave.view', 'View holiday calendars', 'See holiday calendars and the holiday overview', 'Absence and cover'],
+  ['review.view', 'View probation, supervision and appraisals', 'See probation, supervision and appraisal records, private notes and agreed actions', 'People management'],
+  ['review.manage', 'Record probation, supervision and appraisals', 'Record meetings, agreed actions and probation outcomes', 'People management'],
+  ['compliance.view', 'View compliance status', 'See whether DBS, right to work and other checks are in place (not references or HR notes)', 'People management'],
+  ['compliance.manage', 'Manage compliance records', 'Record checks, references and HR notes; set which checks each role needs', 'People management'],
+  ['policy.view', 'View policy sign-off', 'See policies and who has and has not signed', 'People management'],
+  ['policy.manage', 'Manage policies', 'Add policies and publish new versions for sign-off', 'People management'],
+  ['recruitment.view', 'View recruitment', 'See vacancies, candidates and new starter checklists', 'People management'],
+  ['recruitment.manage', 'Manage recruitment', 'Add vacancies and candidates, move them through stages, create new starter records', 'People management'],
   ['training.view', 'View training', 'See the training matrix, training records, competencies and training reports', 'Training'],
   ['training.manage', 'Manage training', 'Set up courses, competencies and role requirements; record training for staff', 'Training'],
   ['training.verify', 'Verify training evidence', 'Check certificates and evidence and mark training records verified or rejected', 'Training'],
@@ -127,6 +135,14 @@ export const NEW_PERMISSION_GRANTS: Record<string, string[]> = {
   'training.manage': ['HR', 'TRAINING_LEAD'],
   'training.verify': ['HR', 'TRAINING_LEAD'],
   'competency.assess': ['HOME_MANAGER', 'HR', 'TRAINING_LEAD'],
+  'review.view': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR'],
+  'review.manage': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR'],
+  'compliance.view': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR', 'TRAINING_LEAD'],
+  'compliance.manage': ['HR'],
+  'policy.view': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR', 'TRAINING_LEAD'],
+  'policy.manage': ['HR', 'TRAINING_LEAD'],
+  'recruitment.view': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR'],
+  'recruitment.manage': ['HOME_MANAGER', 'HR'],
 };
 
 export const DOCUMENT_CATEGORIES = [
@@ -146,6 +162,25 @@ export const ABSENCE_TYPES = [
   { code: 'other_authorised', name: 'Other authorised absence', sickness: false, rtw: false, sort: 3 },
 ];
 
+/** Staff compliance checks: examples until Ashmere confirms which checks each role needs. No renewal interval is held. */
+export const COMPLIANCE_TYPES = [
+  { code: 'DBS', name: 'DBS check', description: 'Example: level and update-service use to be confirmed by Ashmere', reference: true, sort: 1, roles: ['MANAGER', 'DEPUTY_MANAGER', 'SENIOR_CARE_ASSISTANT', 'SECOND_SENIOR', 'CARE_ASSISTANT', 'CHEF', 'KITCHEN_ASSISTANT', 'HOUSEKEEPER', 'DOMESTIC', 'MAINTENANCE'] },
+  { code: 'RTW', name: 'Right to work', description: 'Example: how and when checks are repeated to be confirmed by Ashmere', reference: true, sort: 2, roles: ['MANAGER', 'DEPUTY_MANAGER', 'SENIOR_CARE_ASSISTANT', 'SECOND_SENIOR', 'CARE_ASSISTANT', 'CHEF', 'KITCHEN_ASSISTANT', 'HOUSEKEEPER', 'DOMESTIC', 'MAINTENANCE'] },
+  { code: 'REFS', name: 'References', description: 'Example: number and type of references to be confirmed by Ashmere', reference: false, sort: 3, roles: [] as string[] },
+  { code: 'DRIVING', name: 'Driving licence', description: 'Example: only where a role drives for work', reference: true, sort: 4, roles: [] as string[] },
+];
+
+/** New starter checklist: examples until Ashmere confirms its onboarding steps. */
+export const ONBOARDING_TEMPLATE = [
+  { label: 'Right to work checked', kind: 'compliance', ref: 'RTW', beforeFirstShift: true, sort: 1 },
+  { label: 'DBS check in place', kind: 'compliance', ref: 'DBS', beforeFirstShift: true, sort: 2 },
+  { label: 'References received', kind: 'compliance', ref: 'REFS', beforeFirstShift: false, sort: 3 },
+  { label: 'Staff App sign-in set up', kind: 'sign_in', ref: null, beforeFirstShift: false, sort: 4 },
+  { label: 'Policies read and signed', kind: 'policies', ref: null, beforeFirstShift: false, sort: 5 },
+  { label: 'Required training booked or completed', kind: 'training', ref: null, beforeFirstShift: false, sort: 6 },
+  { label: 'Contract issued', kind: 'other', ref: null, beforeFirstShift: false, sort: 7 },
+];
+
 /** Proposed rota permission matrix (D10), held as data and editable in Settings. */
 export const ROLES: { code: string; name: string; description: string; scope: 'home' | 'organisation' | 'self'; perms: string[] }[] = [
   { code: 'HOME_MANAGER', name: 'Home Manager', description: 'Manages the rota for their own home', scope: 'home',
@@ -158,6 +193,8 @@ export const ROLES: { code: string; name: string; description: string; scope: 'h
     perms: ['rota.view', 'rota.edit', 'rota.publish', 'rota.edit_published', 'rota.staffing', 'rota.override_home', 'absence.record', 'cover.send', 'cover.approve', 'crosshome.authorise', 'employee.view', 'restriction.manage', 'restriction.reasons', 'callout.manage', 'actuals.enter', 'payroll.view', 'payroll.review', 'audit.view', 'settings.manage'] },
   { code: 'TRAINING_LEAD', name: 'Training and quality lead', description: 'All homes: training matrix, courses, requirements, evidence verification and competency (no rota editing, no confidential HR information)', scope: 'organisation',
     perms: ['employee.view', 'audit.view'] },
+  { code: 'RECRUITER', name: 'Recruitment administrator', description: 'All homes: vacancies, candidates and new starter checklists (no rota editing, no confidential HR information)', scope: 'organisation',
+    perms: ['recruitment.view', 'recruitment.manage', 'compliance.view'] },
   { code: 'SYSTEM_ADMIN', name: 'Technical administrator', description: 'User accounts only; no rota editing and no confidential HR information', scope: 'organisation', perms: ['admin.technical'] },
   { code: 'STAFF', name: 'Staff member', description: 'Staff App: own published rota, extra shifts, swaps, notifications', scope: 'self', perms: ['staff.self'] },
 ];
@@ -184,6 +221,8 @@ export const SETTINGS = [
   { key: 'leave.overlap_scope', value: 'department', label: 'Holiday overlap warning', description: 'department: warn when others in the same department at the same home are off on the same days. home: anyone at the same home.', example: true, note: 'Example: owner to confirm' },
   { key: 'training.expiry_warning_days', value: 60, label: 'Training "due soon" warning (days)', description: 'Training that expires within this many days shows as due soon in the matrix and the Staff App.', example: true, note: 'Example, not an Ashmere rule: owner to confirm' },
   { key: 'training.rota_check', value: 'warning', label: 'Training check on the rota', description: 'When a shift has a duty linked to a course or competency (for example Medication administration) and the person has no valid verified record: off, warning (needs a reason) or block.', example: true, note: 'Example: owner to confirm' },
+  { key: 'compliance.rota_check', value: 'warning', label: 'Compliance check on the rota', description: 'When someone is put on a shift and a check their role needs (for example DBS or right to work) is missing, expired or not satisfactory: off, warning (needs a reason) or block.', example: true, note: 'Example: owner to confirm' },
+  { key: 'reviews.due_soon_days', value: 14, label: 'Reviews and checks "due soon" (days)', description: 'Probation end dates, supervision or appraisal next-due dates and staff check recheck or expiry dates within this many days are shown as due soon. No frequency is assumed: the next date is entered each time.', example: true, note: 'Example: owner to confirm' },
   { key: 'payroll.bank_holiday_region', value: 'england-and-wales', label: 'Bank holiday calendar', description: 'Calendar used to skip bank holidays when working out the pay date.', example: true, note: 'Assumed England and Wales (P7)' },
 ];
 

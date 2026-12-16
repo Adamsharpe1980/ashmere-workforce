@@ -19,6 +19,9 @@ import { clockIn, clockOut, myAttendance, requestCorrection, withdrawCorrection 
 import { addAbsenceDocument, myAbsences } from '../hr/absence.ts';
 import { requestLeaveCancellation } from '../people/leave.ts';
 import { addTrainingRecord, employeeTraining } from '../hr/training.ts';
+import { acknowledgeReview, myReviews, setActionStatus } from '../hr/reviews.ts';
+import { myCompliance } from '../hr/compliance.ts';
+import { acknowledgePolicy, myPolicies, openPolicyDocument } from '../hr/policies.ts';
 
 /** Staff App: staff see their own PUBLISHED shifts only. */
 export async function staffRoutes(app: FastifyInstance) {
@@ -177,5 +180,23 @@ export async function staffRoutes(app: FastifyInstance) {
     const b = z.object({ courseId: zId, completedOn: zDate, expiresOn: zDate.nullable().optional(), provider: z.string().max(120).optional(),
       certificate: z.object({ fileName: z.string().trim().min(1).max(200), contentBase64: z.string().min(1) }).nullable().optional() }).parse(req.body);
     return tx((c) => addTrainingRecord(c, u, { ...b, employeeId: u.employeeId }, true));
+  });
+
+  // ------------------------------------------------------------------ people management (own records only)
+  app.get('/reviews', async (req) => myReviews(db(), staffOf(req).employeeId));
+  app.post('/reviews/:id/acknowledge', async (req) => {
+    const b = z.object({ comment: z.string().max(1000).optional() }).parse(req.body ?? {});
+    return tx((c) => acknowledgeReview(c, staffOf(req), idParam(req), b.comment));
+  });
+  app.post('/agreed-actions/:id/done', async (req) => tx((c) => setActionStatus(c, staffOf(req), idParam(req), { status: 'done' }, true)));
+  app.get('/checks', async (req) => myCompliance(db(), staffOf(req).employeeId));
+  app.get('/policies', async (req) => myPolicies(db(), staffOf(req).employeeId));
+  app.post('/policy-versions/:id/acknowledge', async (req) => tx((c) => acknowledgePolicy(c, staffOf(req), idParam(req))));
+  app.get('/policy-versions/:id/document', async (req, reply) => {
+    const u = staffOf(req);
+    const f = await openPolicyDocument(db(), { ...u, grants: [] }, idParam(req));
+    reply.header('Content-Type', f.mime);
+    reply.header('Content-Disposition', `inline; filename="${f.fileName.replace(/"/g, '')}"`);
+    return reply.send(f.content);
   });
 }

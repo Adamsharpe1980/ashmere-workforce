@@ -85,6 +85,19 @@ const carry = newId && await post(`/people/${newId}/carry-over`, { yearStart, mi
 const cat = await (await fetch(`${base}/api/training/catalogue`, { headers: { cookie } })).json();
 const tr = newId && await post('/training/records', { employeeId: newId, courseId: cat.courses[0].id, completedOn: inDays(-5), verifyNow: true, note: 'Persistence check' });
 check(Boolean(absId && carry.ok && tr.ok), 'Recorded an absence (with an HR-only reason), a holiday carry-over and a verified training record for them');
+// People management (stage 4): a staff check, a probation and a published policy version
+const chk = newId && await post('/compliance/records', { employeeId: newId, typeCode: 'DBS', checkedOn: today, reference: 'FICT-PERSIST-1', outcome: 'satisfactory' });
+const prob = newId && await post('/probations', { employeeId: newId, startDate: today, plannedEndDate: inDays(120) });
+const pol = await post('/policies', { title: 'Persistence check policy (fictional)', jobRoleIds: [] });
+const polId = pol.ok ? (await pol.json()).id : null;
+const ver = polId && await post(`/policies/${polId}/versions`, { versionLabel: '1', effectiveDate: today, body: 'Placeholder (fictional)', requiresSignoff: true, publish: true });
+check(Boolean(chk?.ok && prob?.ok && ver?.ok), 'Recorded a DBS check and a probation for them, and published a policy version');
+async function peopleMgmtLooksRight() {
+  const c = await (await fetch(`${base}/api/people/${newId}/compliance`, { headers: { cookie } })).json();
+  const r = await (await fetch(`${base}/api/people/${newId}/reviews`, { headers: { cookie } })).json();
+  const p = await (await fetch(`${base}/api/policies/${polId}`, { headers: { cookie } })).json();
+  return c.checks?.find((x) => x.code === 'DBS')?.current?.reference === 'FICT-PERSIST-1' && r.probations?.[0]?.status === 'in_progress' && p.current?.version_label === '1';
+}
 async function hrRecordsLookRight() {
   const a = await (await fetch(`${base}/api/absence-records/${absId}`, { headers: { cookie } })).json();
   const t = await (await fetch(`${base}/api/people/${newId}/training`, { headers: { cookie } })).json();
@@ -108,6 +121,7 @@ const audit = await (await fetch(`${base}/api/audit?q=Persistence%20check`, { he
 check(JSON.stringify(audit).includes('Persistence check'), 'After a restart the audit history still holds the change');
 check(await employeeLooksRight(), 'After a restart the new employee record, contact details, emergency contact and history are still there');
 check(await hrRecordsLookRight(), 'After a restart the absence, its confidential reason, the carry-over and the training record are still there');
+check(await peopleMgmtLooksRight(), 'After a restart the staff check, probation and policy version are still there');
 
 // Simulate the window being closed or the PC losing power: no clean shutdown.
 const exited = new Promise((r) => server.once('exit', r));
@@ -117,6 +131,7 @@ server = await start();
 check((await settingValue(cookie)) === changed, 'After the app is killed without shutting down, it restarts and the change is still there');
 check(await employeeLooksRight(), 'After the app is killed without shutting down, the new employee record is still there');
 check(await hrRecordsLookRight(), 'After the app is killed without shutting down, the HR records are still there');
+check(await peopleMgmtLooksRight(), 'After the app is killed without shutting down, the people management records are still there');
 await stop(server);
 
 reset();

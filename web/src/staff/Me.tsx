@@ -24,6 +24,9 @@ export function MeHome() {
     ['/staff/me/holiday', '☀', 'Holiday', 'Balance, requests and history'],
     ['/staff/me/sickness', '✚', 'Sickness and absence', 'Report sickness, send a fit note, see your history'],
     ['/staff/me/training', '✓', 'My training', 'What your role needs and certificates'],
+    ['/staff/me/reviews', '◎', 'Probation and reviews', 'Meeting notes, actions and probation'],
+    ['/staff/me/policies', '§', 'Policies', 'Read and sign policies'],
+    ['/staff/me/checks', '✔', 'My checks', 'DBS, right to work and other checks'],
     ['/staff/me/documents', '⎘', 'Documents', 'Your contract, letters and certificates'],
     ['/staff/me/password', '⚿', 'Change password', 'Sign out on other devices too'],
   ];

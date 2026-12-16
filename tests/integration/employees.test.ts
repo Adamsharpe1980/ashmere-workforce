@@ -35,6 +35,11 @@ async function newStarter(by: Client = c.hr, extra: Record<string, unknown> = {}
     baseLocationId: COURT, jobRoleId: careRole, contractType: 'contracted', contractedMinutesWeek: 30 * 60, startDate: today(), ...extra });
   return r;
 }
+/** Record the staff checks the job role needs, as HR would before a first shift (stage 4 compliance check on the rota). */
+async function withChecks(id: number) {
+  for (const typeCode of ['DBS', 'RTW']) expect(s(await c.hr.post('/compliance/records', { employeeId: id, typeCode, checkedOn: today(), outcome: 'satisfactory' }))).toBe(200);
+  return id;
+}
 async function draft(by: Client, date: string, loc = COURT, code = 'E', roleGroup = 'CARE') {
   const st = await one(db(), `SELECT id FROM shift_type WHERE location_id=$1 AND code=$2`, [loc, code]);
   const r = await by.post('/shifts', { locationId: loc, date, shiftTypeId: st!.id, roleGroup });
@@ -116,7 +121,7 @@ describe('Employee status changes', () => {
     expect(((await c.hr.get('/people?status=left')).body as any[]).some((x) => x.id === emp.id)).toBe(true);
   });
   it('a future leaving date keeps the person active until then; shifts after it are vacated', async () => {
-    const id = (await newStarter()).body.id;
+    const id = await withChecks((await newStarter()).body.id);
     const mid = await draft(c.managerCourt, addDays(week(), 2));
     const late = await draft(c.managerCourt, addDays(week(), 4));
     for (const sh of [mid, late]) expect(s(await c.managerCourt.post(`/shifts/${sh}/assign`, { employeeId: id, acks: {} }))).toBe(200);
@@ -243,7 +248,7 @@ describe('Restricted information', () => {
 
 describe('Holiday and sickness reports, linked to the rota', () => {
   it('approving holiday vacates shifts in those dates and ON_LEAVE blocks new ones; declining needs a note', async () => {
-    const id = (await newStarter()).body.id;
+    const id = await withChecks((await newStarter()).body.id);
     const d = addDays(week(), 1);
     const sh = await draft(c.managerCourt, d);
     expect(s(await c.managerCourt.post(`/shifts/${sh}/assign`, { employeeId: id, acks: {} }))).toBe(200);

@@ -44,6 +44,10 @@ npm start          # http://localhost:4300   Staff App: http://localhost:4300/st
 | HR (stage 3) | Riley Pemberton | HR → Holiday (requests with **Checks**, calendar, entitlements and carry-over), Absence (open a record: the confidential part is HR-only), Attendance |
 | Training lead | Morgan Ashby | Training matrix, Certificates to check, report, Courses & competencies |
 | A care assistant (stage 3) | any "Staff member" | Home → **Clock in**; Me → Clock in & out, My training (upload a certificate), Holiday (ask to cancel approved holiday), Sickness and absence |
+| HR (stage 4) | Riley Pemberton | People management → Probation & reviews, Staff checks, Policies (open one to see sign-off by home), Recruitment (open **Care assistant (nights)** → Dylan Kimberley → set up as a new starter) |
+| Home Manager (stage 4) | Abigail Ashworth (Sutton Lodge) | Employee profile → **Probation & reviews** → Record a supervision (with private notes and actions); **Checks & starter** shows status only |
+| Recent starter (stage 4) | Harriet Bulwell | Staff App: Home shows a meeting note to read and a policy to sign; Me → Probation and reviews, Policies, My checks |
+| Recruitment administrator | Sam Kettering | Recruitment across all three homes |
 | Finance | Jo Whitlock | Hours & pay periods → approve planned v actual differences; call-out payroll review |
 | Technical administrator | Casey Holt | User accounts only |
 
@@ -53,6 +57,7 @@ The Staff App is at `/staff`. Managers who are also employees can open it from t
 
 - [docs/WINDOWS.md](docs/WINDOWS.md): install, launch, reset, update and test on Windows, step by step
 - [docs/CONFIGURABLE-SETTINGS.md](docs/CONFIGURABLE-SETTINGS.md): every configurable and example setting (breaks, staffing levels, working-time warnings)
+- [docs/PEOPLE-MANAGEMENT.md](docs/PEOPLE-MANAGEMENT.md): stage 4: probation and reviews, staff checks, policies and sign-off, recruitment and new starters: what is built, permissions, database changes and owner decisions
 - [docs/HR-PROGRAMME.md](docs/HR-PROGRAMME.md): stage 3: attendance, absence, holiday and training: what is built, permissions, database changes and owner decisions
 - [docs/EMPLOYEE-RECORDS.md](docs/EMPLOYEE-RECORDS.md): stage 2: what is built, permissions, rota links, notifications, database changes and owner decisions
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it is built, database and modules
