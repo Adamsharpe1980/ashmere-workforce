@@ -28,7 +28,10 @@ async function main() {
   const app = await buildApp();
   await app.listen({ port: config.port, host: config.host });
   console.log(`\n  Ashmere Workforce (TEST - fictional data only) is running at http://localhost:${config.port}\n  Staff App: http://localhost:${config.port}/staff\n  Press Ctrl+C to stop.\n`);
+  let stopping = false;
   const shutdown = async () => {
+    if (stopping) return;
+    stopping = true;
     await app.close();
     await getPool().end().catch(() => {});
     await db.stop?.();
@@ -36,6 +39,8 @@ async function main() {
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
+  // Closing the window on Windows sends SIGHUP; shut the database down cleanly then too.
+  process.on('SIGHUP', shutdown);
 }
 
 if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('start.ts')) {

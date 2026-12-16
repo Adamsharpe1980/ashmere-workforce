@@ -4,11 +4,12 @@
 |---|---|---|---|
 | Type checks | `npm run typecheck` | Server and web TypeScript | Pass |
 | Unit | `npm run test:unit` | Time and clock changes, overnight shifts, breaks, payroll calendar and bank holidays, every allocation check and restriction, overtime labels | 32 passed |
-| Integration | `npm run test:integration` | The API and database together, as each role, for all 22 scenarios plus security | 91 passed |
+| Integration | `npm run test:integration` | The API and database together, as each role, for all 22 scenarios plus security | 92 passed |
+| Persistence | `npm run test:persistence` | Data survives a normal restart and an abrupt stop; a reset restores the fictional data | 6 checks passed |
 | End-to-end | `npm run test:e2e` | The real Management Website and Staff App in Chrome, scenario by scenario | 14 passed (covering all 22 scenarios) |
 | Everything | `npm run test:all` | All of the above, with a fresh build | |
 
-Unit and integration tests run with `npm test` (123 tests). Integration tests start their own embedded database in `.data/test-postgres` and reload the fictional organisation for each test file. End-to-end tests start the app on port 4310 with its own database in `.data/e2e-postgres`. Neither touches the data you use when running the app.
+Unit and integration tests run with `npm test` (124 tests). Integration tests start their own embedded database in `.data/test-postgres` and reload the fictional organisation for each test file. End-to-end tests start the app on port 4310 with its own database in `.data/e2e-postgres`. Neither touches the data you use when running the app.
 
 The first end-to-end run needs a browser: `npx playwright install chromium`, or point `PW_CHROME` at an installed Chrome (`set PW_CHROME=C:\Program Files\Google\Chrome\Application\chrome.exe`).
 
@@ -50,3 +51,5 @@ The integration tests pin the clock to 10:00 London time on the day they run, so
 5. *Medium*: call-outs could be recorded for a maintenance employee at a home they were not authorised for. Fixed.
 6. *Low*: after rebuilding the website, the running server could serve an old file list. Fixed.
 7. *Low*: the shift panel shared one reason box between "remove person" and "delete shift". Fixed.
+8. *High*: if the app window was closed abruptly, its private database could be left running and the next start failed. Found by the persistence check. Fixed: the app now stops a left-over database before starting, and shuts down cleanly when the window is closed. Covered by `npm run test:persistence`.
+9. *Medium*: a Home Manager could see staff from other homes (who are authorised to work at their home) in the staff list, but opening their record was refused. Found while taking review screenshots. Fixed, and covered by a test.

@@ -34,6 +34,15 @@ describe('Scenario 20: permissions for every role', () => {
     const dash = await m.get('/dashboard');
     expect(dash.body.homes.map((h: any) => h.id)).toEqual([COURT]);
   });
+  it('Home Manager: can open every employee in their list, including staff from other homes authorised to work there, and no one else', async () => {
+    const m = c.managerCourt;
+    const list = (await m.get(`/employees?location=${COURT}`)).body as { id: number; base_location_id: number }[];
+    const visiting = list.filter((e) => e.base_location_id !== COURT);
+    expect(visiting.length).toBeGreaterThan(0);
+    for (const e of list) expect(s(await m.get(`/employees/${e.id}`))).toBe(200);
+    const outsider = await one(db(), `SELECT e.id FROM employee e WHERE e.base_location_id=$1 AND NOT EXISTS (SELECT 1 FROM employee_location_authorisation a WHERE a.employee_id=e.id AND a.location_id=$2 AND a.withdrawn_at IS NULL) LIMIT 1`, [MANOR, COURT]);
+    expect(s(await m.get(`/employees/${outsider!.id}`))).toBe(403);
+  });
   it('Deputy Manager: own home only; cannot override home authorisation', async () => {
     const d = c.deputyCourt;
     expect(s(await d.get(`/rota/week?location=${COURT}&week=${monday()}`))).toBe(200);

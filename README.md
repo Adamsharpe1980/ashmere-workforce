@@ -44,6 +44,8 @@ The Staff App is at `/staff`. Managers who are also employees can open it from t
 
 ## Documentation
 
+- [docs/WINDOWS.md](docs/WINDOWS.md): install, launch, reset, update and test on Windows, step by step
+- [docs/CONFIGURABLE-SETTINGS.md](docs/CONFIGURABLE-SETTINGS.md): every configurable and example setting (breaks, staffing levels, working-time warnings)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it is built, database and modules
 - [docs/TESTING.md](docs/TESTING.md): automated, integration and end-to-end tests; the 22 scenarios
 - [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): prototype assumptions and example values awaiting confirmation

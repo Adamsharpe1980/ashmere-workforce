@@ -227,7 +227,12 @@ export async function manageRoutes(app: FastifyInstance) {
     const id = idParam(req);
     const e = await one(db(), `SELECT e.*, jr.name AS job_title, bl.name AS base_home FROM employee e JOIN job_role jr ON jr.id=e.job_role_id JOIN location bl ON bl.id=e.base_location_id WHERE e.id=$1`, [id]);
     if (!e) throw new HttpError(404, 'Employee not found.');
-    const u = requirePerm(userOf(req), 'employee.view', e.base_location_id);
+    // Same rule as the employee list: visible to anyone who may view employees at the base home
+    // or at a home the employee is currently authorised to work at.
+    const authorisedHomes = (await q(db(), `SELECT location_id FROM employee_location_authorisation WHERE employee_id=$1 AND withdrawn_at IS NULL`, [id])).map((r: any) => Number(r.location_id));
+    const viewer = userOf(req);
+    const visibleAt = [e.base_location_id, ...authorisedHomes].find((loc) => viewer && can(viewer, 'employee.view', loc));
+    const u = requirePerm(viewer, 'employee.view', visibleAt ?? e.base_location_id);
     const seeReasons = can(u, 'restriction.reasons');
     const restrictions = await q(db(), `SELECT r.id, r.kind, r.params, r.operational_text, r.valid_from, r.valid_to, r.ended_at, r.created_at ${seeReasons ? ', rc.reason AS confidential_reason' : ''}
         FROM restriction r ${seeReasons ? 'LEFT JOIN restriction_confidential rc ON rc.restriction_id=r.id' : ''} WHERE r.employee_id=$1 ORDER BY r.ended_at NULLS FIRST, r.id`, [id]);
