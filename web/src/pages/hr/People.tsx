@@ -23,6 +23,15 @@ export const STAGE: Record<string, [string, string]> = {
   rejected: ['Not progressed', 'bad'], withdrawn: ['Withdrawn', ''],
 };
 const VAC: Record<string, [string, string]> = { draft: ['Draft', ''], open: ['Open', 'ok'], on_hold: ['On hold', 'warn'], closed: ['Closed', ''], filled: ['Filled', 'teal'] };
+/** The only way an Example mark is removed: someone ticks this, and it is audited. Editing alone keeps the mark. */
+export function ApproveExample({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="approve-example">
+      <label className="row small"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} /> <strong>Ashmere has approved this</strong>: remove the Example mark</label>
+      <div className="tiny muted">Leave unticked while it is still an example. Changing it does not remove the mark; only this does, and it is recorded in the audit history.</div>
+    </div>
+  );
+}
 const Pill = ({ map, k }: { map: Record<string, [string, string]>; k: string }) => <span className={`pill ${map[k]?.[1] ?? ''}`}>{map[k]?.[0] ?? k}</span>;
 const d = (v: string | null | undefined) => (v ? fmtDate(v, { year: true }) : '—');
 
@@ -142,28 +151,29 @@ export function EmployeeReviewsTab({ employeeId, name }: { employeeId: number; n
                 {data.canManage && <button className="btn small" onClick={() => setEdit(r)}>Edit</button>}</div>
             </div>
             <div className="small" style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{r.summary || <span className="muted">No summary.</span>}</div>
-            {r.private_notes && <div className="private-note"><span className="tiny">Private notes (managers and HR only)</span><div className="small" style={{ whiteSpace: 'pre-wrap' }}>{r.private_notes}</div></div>}
+            {r.private_notes && <div className="private-note"><span className="tiny">Private manager notes (managers and HR, never the employee)</span><div className="small" style={{ whiteSpace: 'pre-wrap' }}>{r.private_notes}</div></div>}
+            {r.hr_confidential_notes && <div className="hr-note" data-testid="hr-confidential"><span className="tiny">HR confidential (only people with HR confidential access; viewing is logged)</span><div className="small" style={{ whiteSpace: 'pre-wrap' }}>{r.hr_confidential_notes}</div></div>}
             {r.employee_comment && <div className="small" style={{ marginTop: 4 }}><span className="muted">{name}'s comment:</span> “{r.employee_comment}”</div>}
             {r.next_due && <div className="tiny muted">Next {KIND[r.kind]?.toLowerCase()} due {d(r.next_due)}</div>}
           </div>
         ))}
       </div>
-      {meeting && <MeetingModal employeeId={employeeId} name={name} kind={meeting} onClose={() => setMeeting(null)} onDone={(shared) => { setMeeting(null); toast(shared ? 'Recorded and shared with the employee.' : 'Recorded.', 'ok'); done(); }} />}
-      {edit && <EditMeetingModal r={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); toast('Saved.', 'ok'); done(); }} />}
+      {meeting && <MeetingModal employeeId={employeeId} name={name} kind={meeting} confidential={data.canConfidential} onClose={() => setMeeting(null)} onDone={(shared) => { setMeeting(null); toast(shared ? 'Recorded and shared with the employee.' : 'Recorded.', 'ok'); done(); }} />}
+      {edit && <EditMeetingModal r={edit} confidential={data.canConfidential} onClose={() => setEdit(null)} onDone={() => { setEdit(null); toast('Saved.', 'ok'); done(); }} />}
       {prob && <ProbationModal employeeId={employeeId} name={name} mode={prob.mode} p={prob.p} onClose={() => setProb(null)} onDone={() => { setProb(null); toast('Probation updated.', 'ok'); done(); }} />}
       {action && <ActionModal employeeId={employeeId} onClose={() => setAction(false)} onDone={() => { setAction(false); toast('Action added.', 'ok'); done(); }} />}
     </>
   );
 }
 
-function MeetingModal({ employeeId, name, kind: k0, onClose, onDone }: { employeeId: number; name: string; kind: string; onClose: () => void; onDone: (shared: boolean) => void }) {
+function MeetingModal({ employeeId, name, kind: k0, confidential, onClose, onDone }: { employeeId: number; name: string; kind: string; confidential: boolean; onClose: () => void; onDone: (shared: boolean) => void }) {
   const { meta } = useApp();
-  const [f, setF] = useState({ kind: k0, meetingDate: meta?.today ?? '', summary: '', privateNotes: '', nextDue: '', share: true });
+  const [f, setF] = useState({ kind: k0, meetingDate: meta?.today ?? '', summary: '', privateNotes: '', hrConfidentialNotes: '', nextDue: '', share: true });
   const [actions, setActions] = useState<{ description: string; ownerKind: 'employee' | 'manager'; dueDate: string }[]>([]);
   const [err, setErr] = useState<unknown>(null);
   const save = async () => {
     try {
-      await post('/reviews', { employeeId, ...f, nextDue: f.nextDue || null, actions: actions.filter((a) => a.description.trim()).map((a) => ({ ...a, dueDate: a.dueDate || null })) });
+      await post('/reviews', { employeeId, ...f, hrConfidentialNotes: confidential ? f.hrConfidentialNotes : undefined, nextDue: f.nextDue || null, actions: actions.filter((a) => a.description.trim()).map((a) => ({ ...a, dueDate: a.dueDate || null })) });
       onDone(f.share);
     } catch (e) { setErr(e); }
   };
@@ -175,7 +185,8 @@ function MeetingModal({ employeeId, name, kind: k0, onClose, onDone }: { employe
         <label className="field">Date of the meeting<input type="date" value={f.meetingDate} max={meta?.today} onChange={(e) => setF({ ...f, meetingDate: e.target.value })} /></label>
       </div>
       <label className="field">Summary (shared with {name})<textarea rows={4} value={f.summary} onChange={(e) => setF({ ...f, summary: e.target.value })} /></label>
-      <label className="field">Private notes (managers and HR only, never shown to {name})<textarea rows={2} value={f.privateNotes} onChange={(e) => setF({ ...f, privateNotes: e.target.value })} /></label>
+      <label className="field">Private manager notes (managers and HR only, never shown to {name})<textarea rows={2} value={f.privateNotes} onChange={(e) => setF({ ...f, privateNotes: e.target.value })} /></label>
+      {confidential && <label className="field">HR confidential notes<span className="hint">Only people with HR confidential access see these (not Home Managers). Use for health, personal or other sensitive matters.</span><textarea rows={2} value={f.hrConfidentialNotes} onChange={(e) => setF({ ...f, hrConfidentialNotes: e.target.value })} /></label>}
       <label className="field">Next {KIND[f.kind]?.toLowerCase()} due<span className="hint">Enter the date you agree. No frequency is assumed until Ashmere sets one.</span><input type="date" value={f.nextDue} onChange={(e) => setF({ ...f, nextDue: e.target.value })} /></label>
       <h3>Agreed actions</h3>
       {actions.map((a, i) => (
@@ -192,17 +203,18 @@ function MeetingModal({ employeeId, name, kind: k0, onClose, onDone }: { employe
   );
 }
 
-function EditMeetingModal({ r, onClose, onDone }: { r: any; onClose: () => void; onDone: () => void }) {
-  const [f, setF] = useState({ summary: r.summary, privateNotes: r.private_notes, nextDue: r.next_due ?? '', share: false, reason: '' });
+function EditMeetingModal({ r, confidential, onClose, onDone }: { r: any; confidential: boolean; onClose: () => void; onDone: () => void }) {
+  const [f, setF] = useState({ summary: r.summary, privateNotes: r.private_notes, hrConfidentialNotes: r.hr_confidential_notes ?? '', nextDue: r.next_due ?? '', share: false, reason: '' });
   const [err, setErr] = useState<unknown>(null);
   const changedShared = r.shared_at && f.summary.trim() !== r.summary;
   return (
     <Modal wide title={`${KIND[r.kind]} on ${d(r.meeting_date)}`} onClose={onClose}
-      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" onClick={async () => { try { await post(`/reviews/${r.id}`, { ...f, nextDue: f.nextDue || null, reason: f.reason || undefined }); onDone(); } catch (e) { setErr(e); } }}>Save</button></>}>
+      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" onClick={async () => { try { await post(`/reviews/${r.id}`, { ...f, hrConfidentialNotes: confidential ? f.hrConfidentialNotes : undefined, nextDue: f.nextDue || null, reason: f.reason || undefined }); onDone(); } catch (e) { setErr(e); } }}>Save</button></>}>
       <ErrorBox error={err} />
       <label className="field">Summary (shared with the employee){r.acknowledged_at && <span className="hint">Acknowledged, so it can no longer be changed.</span>}<textarea rows={4} disabled={!!r.acknowledged_at} value={f.summary} onChange={(e) => setF({ ...f, summary: e.target.value })} /></label>
       {changedShared && <label className="field">Why are you changing a shared summary?<input value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>}
-      <label className="field">Private notes<textarea rows={3} value={f.privateNotes} onChange={(e) => setF({ ...f, privateNotes: e.target.value })} /></label>
+      <label className="field">Private manager notes<textarea rows={3} value={f.privateNotes} onChange={(e) => setF({ ...f, privateNotes: e.target.value })} /></label>
+      {confidential && <label className="field">HR confidential notes<textarea rows={2} value={f.hrConfidentialNotes} onChange={(e) => setF({ ...f, hrConfidentialNotes: e.target.value })} /></label>}
       <label className="field">Next due<input type="date" value={f.nextDue} onChange={(e) => setF({ ...f, nextDue: e.target.value })} /></label>
       {!r.shared_at && <label className="row small"><input type="checkbox" checked={f.share} onChange={(e) => setF({ ...f, share: e.target.checked })} /> Share with the employee now</label>}
     </Modal>
@@ -329,7 +341,7 @@ function ComplianceSetup({ canManage }: { canManage: boolean }) {
 }
 
 function CheckTypeModal({ t, jobRoles, onClose, onDone }: { t: any; jobRoles: any[]; onClose: () => void; onDone: () => void }) {
-  const [f, setF] = useState({ name: t.name, description: t.description, hasReference: t.has_reference, active: t.active, jobRoleIds: t.requirements.map((r: any) => r.jobRoleId) as number[], reason: '' });
+  const [f, setF] = useState({ name: t.name, description: t.description, hasReference: t.has_reference, active: t.active, jobRoleIds: t.requirements.map((r: any) => r.jobRoleId) as number[], reason: '', approveExample: false });
   const [err, setErr] = useState<unknown>(null);
   return (
     <Modal title={t.code ? `Edit: ${t.name}` : 'Add a check type'} onClose={onClose}
@@ -340,6 +352,7 @@ function CheckTypeModal({ t, jobRoles, onClose, onDone }: { t: any; jobRoles: an
       <label className="row small"><input type="checkbox" checked={f.hasReference} onChange={(e) => setF({ ...f, hasReference: e.target.checked })} /> Keep a reference number (HR only)</label>
       <label className="row small"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> In use</label>
       <div className="field">Needed for these job roles<div className="picklist">{jobRoles.map((j) => <label key={j.id} className="row small"><input type="checkbox" checked={f.jobRoleIds.includes(j.id)} onChange={(e) => setF({ ...f, jobRoleIds: e.target.checked ? [...f.jobRoleIds, j.id] : f.jobRoleIds.filter((x) => x !== j.id) })} /> {j.name}</label>)}</div></div>
+      {t.is_example && <ApproveExample checked={f.approveExample} onChange={(v) => setF({ ...f, approveExample: v })} />}
       <label className="field">Reason for the change (kept in the audit history)<input value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>
     </Modal>
   );
@@ -407,6 +420,9 @@ function RecordCheckModal({ employeeId, name, c, onClose, onDone }: { employeeId
 
 // =============================================================================================== new starter checklist
 
+const READY: Record<string, [string, string]> = { ready: ['Ready for first shift', 'ok'], awaiting_checks: ['Awaiting checks', 'bad'], onboarding_outstanding: ['Onboarding outstanding', 'warn'] };
+export function ReadinessPill({ r }: { r: { status: string } }) { return <Pill map={READY} k={r.status} />; }
+
 export function OnboardingCard({ employeeId }: { employeeId: number }) {
   const { toast } = useApp();
   const { data, reload } = useLoad(() => api<any>(`/people/${employeeId}/onboarding`), [employeeId]);
@@ -418,8 +434,13 @@ export function OnboardingCard({ employeeId }: { employeeId: number }) {
   };
   return (
     <div className="card" data-testid="onboarding">
-      <h2>New starter checklist <ExamplePill /></h2>
-      {data.outstandingBeforeFirstShift > 0 && <div className="alert warn">{data.outstandingBeforeFirstShift} item{data.outstandingBeforeFirstShift > 1 ? 's' : ''} marked "before the first shift" still open.</div>}
+      <div className="row" style={{ justifyContent: 'space-between' }}><h2>New starter checklist <ExamplePill /></h2>{data.readiness && <ReadinessPill r={data.readiness} />}</div>
+      {data.readiness && <div className={`alert ${data.readiness.status === 'ready' ? 'ok' : 'warn'}`} data-testid="readiness">
+        <div><strong>{data.readiness.label}</strong>{data.readiness.startDate && <> · starts {d(data.readiness.startDate)}</>}
+          {data.readiness.missingChecks.length > 0 && <div className="small">Checks not in place: {data.readiness.missingChecks.join(', ')}</div>}
+          {data.readiness.outstandingItems.length > 0 && <div className="small">Before the first shift: {data.readiness.outstandingItems.join(', ')}</div>}
+          {data.readiness.status === 'ready' && <div className="small">Every required check is in place and every "before the first shift" item is done{data.readiness.otherOpen ? `; ${data.readiness.otherOpen} other item${data.readiness.otherOpen > 1 ? 's' : ''} still open` : ''}.</div>}</div>
+      </div>}
       <table className="t"><tbody>
         {data.tasks.map((t: any) => (
           <tr key={t.id}><td>{t.status === 'done' ? '✓' : t.status === 'not_needed' ? '–' : '○'}</td><td><strong>{t.label}</strong>{t.beforeFirstShift && <span className="pill warn" style={{ marginLeft: 6 }}>Before first shift</span>}
@@ -467,7 +488,7 @@ export function PoliciesPage() {
 }
 
 function PolicyModal({ p, jobRoles, onClose, onDone }: { p?: any; jobRoles: any[]; onClose: () => void; onDone: (id: number) => void }) {
-  const [f, setF] = useState({ title: p?.title ?? '', category: p?.category ?? '', jobRoleIds: (p?.audience ?? []).map((a: any) => a.id) as number[], active: p?.active ?? true });
+  const [f, setF] = useState({ title: p?.title ?? '', category: p?.category ?? '', jobRoleIds: (p?.audience ?? []).map((a: any) => a.id) as number[], active: p?.active ?? true, approveExample: false });
   const [err, setErr] = useState<unknown>(null);
   return (
     <Modal title={p ? 'Edit policy' : 'Add a policy'} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" onClick={async () => { try { const r = await post('/policies', { id: p?.id ?? null, ...f }); onDone(r.id); } catch (e) { setErr(e); } }}>Save</button></>}>
@@ -476,6 +497,7 @@ function PolicyModal({ p, jobRoles, onClose, onDone }: { p?: any; jobRoles: any[
       <label className="field">Category<input value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} /></label>
       <div className="field">Applies to<span className="hint">Leave all unticked for everyone.</span><div className="picklist">{jobRoles.map((j) => <label key={j.id} className="row small"><input type="checkbox" checked={f.jobRoleIds.includes(j.id)} onChange={(e) => setF({ ...f, jobRoleIds: e.target.checked ? [...f.jobRoleIds, j.id] : f.jobRoleIds.filter((x) => x !== j.id) })} /> {j.name}</label>)}</div></div>
       {p && <label className="row small"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> In use (untick to withdraw)</label>}
+      {p?.is_example && <ApproveExample checked={f.approveExample} onChange={(v) => setF({ ...f, approveExample: v })} />}
     </Modal>
   );
 }
@@ -595,9 +617,9 @@ export function RecruitmentPage() {
         )}
       </>}
       {tab === 'starters' && (starters.error ? <ErrorBox error={starters.error} /> : !starters.data ? <Loading /> : (
-        <div className="card"><h2>New starters with checklist items open</h2>
-          {starters.data.length === 0 ? <Empty>No open new starter checklists.</Empty> : <table className="t"><thead><tr><th>New starter</th><th>Starts</th><th>Open items</th><th>Before first shift</th></tr></thead><tbody>
-            {starters.data.map((s: any) => <tr key={s.id}><td><Link to={`/employees/${s.id}?tab=checks`}><strong>{s.name}</strong></Link><div className="tiny muted">{s.employee_no} · {s.job_title} · {s.home}</div></td><td>{d(s.start_date)}</td><td>{s.open} of {s.total}</td>
+        <div className="card"><h2>New starters: readiness for the first shift</h2>
+          {starters.data.length === 0 ? <Empty>No open new starter checklists.</Empty> : <table className="t"><thead><tr><th>New starter</th><th>Starts</th><th>Readiness</th><th>Open items</th><th>Before first shift</th></tr></thead><tbody>
+            {starters.data.map((s: any) => <tr key={s.id}><td><Link to={`/employees/${s.id}?tab=checks`}><strong>{s.name}</strong></Link><div className="tiny muted">{s.employee_no} · {s.job_title} · {s.home}</div></td><td>{d(s.start_date)}</td><td>{s.readiness && <ReadinessPill r={s.readiness} />}{s.readiness?.missingChecks?.length > 0 && <div className="tiny muted">{s.readiness.missingChecks.join(', ')}</div>}</td><td>{s.open} of {s.total}</td>
               <td>{s.outstandingBeforeFirstShift ? <span className="pill warn">{s.outstandingBeforeFirstShift} open</span> : <span className="pill ok">All done</span>}</td></tr>)}
           </tbody></table>}
         </div>
@@ -716,7 +738,7 @@ function CandidateDrawer({ id, onClose, onChanged }: { id: number; onClose: () =
   return (
     <Drawer title={`${c.first_name} ${c.last_name}`} onClose={onClose}>
       <ErrorBox error={err} />
-      <dl className="dl"><dt>Vacancy</dt><dd>{data.vacancy.title} · {data.vacancy.home}</dd><dt>Stage</dt><dd><Pill map={STAGE} k={c.stage} /></dd><dt>Email</dt><dd>{c.email}</dd><dt>Phone</dt><dd>{c.phone || '—'}</dd>
+      <dl className="dl"><dt>Vacancy</dt><dd>{data.vacancy.title} · {data.vacancy.home}</dd><dt>Stage</dt><dd><Pill map={STAGE} k={c.stage} /></dd>{c.contactHidden ? <><dt>Contact details</dt><dd className="muted small">Only people who manage recruitment for this home see these.</dd></> : <><dt>Email</dt><dd>{c.email}</dd><dt>Phone</dt><dd>{c.phone || '—'}</dd></>}
         {c.interview_at && <><dt>Interview</dt><dd>{fmtDateTime(c.interview_at)}</dd></>}{c.employee_id && <><dt>Employee record</dt><dd><Link to={`/employees/${c.employee_id}?tab=checks`}>{c.employee_no}</Link></dd></>}</dl>
       {data.canManage && c.next.length > 0 && <div className="stack" style={{ marginTop: 12 }}>
         <div className="row" style={{ flexWrap: 'wrap' }}>{c.next.map((s: string) => <button key={s} className={`btn small ${move === s ? 'primary' : ''}`} onClick={() => setMove(s)}>Move to {STAGE[s][0].toLowerCase()}</button>)}</div>

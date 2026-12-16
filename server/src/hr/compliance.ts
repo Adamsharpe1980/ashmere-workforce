@@ -56,12 +56,18 @@ export async function complianceCatalogue(db: Db) {
   };
 }
 
-export async function saveComplianceType(c: pg.PoolClient, u: CurrentUser, code: string | null, input: { name: string; description?: string; hasReference: boolean; active?: boolean; jobRoleIds: number[]; reason?: string }) {
+export async function saveComplianceType(c: pg.PoolClient, u: CurrentUser, code: string | null, input: { name: string; description?: string; hasReference: boolean; active?: boolean; jobRoleIds: number[]; reason?: string; approveExample?: boolean }) {
   requirePerm(u, 'compliance.manage');
   let typeCode = code;
   if (code) {
-    if (!await one(c, `SELECT 1 FROM compliance_type WHERE code=$1`, [code])) throw new HttpError(404, 'Check type not found.');
-    await c.query(`UPDATE compliance_type SET name=$2, description=$3, has_reference=$4, active=$5, is_example=false WHERE code=$1`, [code, input.name.trim(), input.description?.trim() ?? '', input.hasReference, input.active ?? true]);
+    const prev = await one(c, `SELECT is_example FROM compliance_type WHERE code=$1`, [code]);
+    if (!prev) throw new HttpError(404, 'Check type not found.');
+    // Editing keeps the Example mark: only an explicit approval removes it (from the type and its role requirements)
+    await c.query(`UPDATE compliance_type SET name=$2, description=$3, has_reference=$4, active=$5, is_example=is_example AND NOT $6 WHERE code=$1`, [code, input.name.trim(), input.description?.trim() ?? '', input.hasReference, input.active ?? true, !!input.approveExample]);
+    if (prev.is_example && input.approveExample) {
+      await c.query(`UPDATE compliance_requirement SET is_example=false WHERE type_code=$1 AND ended_at IS NULL`, [code]);
+      await audit(c, u, { action: 'example.approved', entityType: 'compliance_type', entityId: code, summary: `Check "${input.name.trim()}" and the roles that need it marked as approved by Ashmere (no longer an example)` });
+    }
   } else {
     typeCode = input.name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30);
     if (!typeCode) throw new HttpError(400, 'Enter a name.');
@@ -72,7 +78,7 @@ export async function saveComplianceType(c: pg.PoolClient, u: CurrentUser, code:
   const before = (await q(c, `SELECT job_role_id FROM compliance_requirement WHERE type_code=$1 AND ended_at IS NULL`, [typeCode])).map((r) => r.job_role_id as number);
   await c.query(`UPDATE compliance_requirement SET ended_at=now() WHERE type_code=$1 AND ended_at IS NULL AND NOT (job_role_id = ANY($2))`, [typeCode, input.jobRoleIds]);
   for (const j of input.jobRoleIds) {
-    await c.query(`INSERT INTO compliance_requirement (type_code, job_role_id, is_example) SELECT $1,$2,false WHERE NOT EXISTS (SELECT 1 FROM compliance_requirement WHERE type_code=$1 AND job_role_id=$2 AND ended_at IS NULL)`, [typeCode, j]);
+    await c.query(`INSERT INTO compliance_requirement (type_code, job_role_id, is_example) SELECT $1,$2,(SELECT is_example FROM compliance_type WHERE code=$1) WHERE NOT EXISTS (SELECT 1 FROM compliance_requirement WHERE type_code=$1 AND job_role_id=$2 AND ended_at IS NULL)`, [typeCode, j]);
   }
   await audit(c, u, { action: code ? 'compliance.type_changed' : 'compliance.type_added', entityType: 'compliance_type', entityId: typeCode,
     summary: `Check "${input.name.trim()}" ${code ? 'changed' : 'added'}: needed for ${input.jobRoleIds.length} job role(s)`, before: { jobRoleIds: before }, after: { jobRoleIds: input.jobRoleIds, active: input.active ?? true }, reason: input.reason?.trim() || null });

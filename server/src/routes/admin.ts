@@ -23,7 +23,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.put('/settings/:key', async (req) => {
     const u = requirePerm(userOf(req), 'settings.manage');
     const key = z.string().parse((req.params as any).key);
-    const b = z.object({ value: z.any(), reason: z.string().trim().min(3, 'Please give a reason') }).parse(req.body);
+    const b = z.object({ value: z.any(), reason: z.string().trim().min(3, 'Please give a reason'), approveExample: z.boolean().optional() }).parse(req.body);
     return tx(async (c) => {
       const prev = await one(c, `SELECT * FROM setting WHERE key=$1`, [key]);
       if (!prev) throw new HttpError(404, 'Unknown setting.');
@@ -36,7 +36,12 @@ export async function adminRoutes(app: FastifyInstance) {
       if ((key === 'training.rota_check' || key === 'compliance.rota_check') && !['off', 'warning', 'block'].includes(b.value)) throw new HttpError(400, 'Not a valid option.');
       if (key.startsWith('attendance.') && (b.value > 240)) throw new HttpError(400, 'Choose up to 240 minutes.');
       if (key === 'documents.max_upload_mb' && (b.value < 1 || b.value > 20)) throw new HttpError(400, 'Choose between 1 and 20 MB.');
+      // A changed value stays an example until someone explicitly records that Ashmere has approved it
       await c.query(`UPDATE setting SET value=$2, updated_by=$3, updated_at=now() WHERE key=$1`, [key, JSON.stringify(b.value), u.id]);
+      if (prev.is_example && b.approveExample) {
+        await c.query(`UPDATE setting SET is_example=false, status_note='Approved by Ashmere', approved_by=$2, approved_at=now() WHERE key=$1`, [key, u.id]);
+        await audit(c, u, { action: 'example.approved', entityType: 'setting', entityId: key, summary: `Setting "${prev.label}" marked as approved by Ashmere at ${JSON.stringify(b.value)} (no longer an example)`, reason: b.reason });
+      }
       await audit(c, u, { action: 'settings.changed', entityType: 'setting', entityId: key, summary: `Setting "${prev.label}" changed from ${JSON.stringify(prev.value)} to ${JSON.stringify(b.value)}`, before: prev.value, after: b.value, reason: b.reason });
       return { ok: true };
     });

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { dueState, probationEnd } from '../../server/src/hr/reviews.ts';
 import { complianceState } from '../../server/src/hr/compliance.ts';
-import { allowedNext, derivedDone } from '../../server/src/hr/recruitment.ts';
+import { allowedNext, derivedDone, readiness } from '../../server/src/hr/recruitment.ts';
 import { runChecks, type EmpCtx, type TargetShift } from '../../server/src/rota/checks.ts';
 import type { Settings } from '../../server/src/lib/settings.ts';
 import { shiftInstants } from '../../server/src/lib/time.ts';
@@ -70,5 +70,12 @@ describe('recruitment stages and the new starter checklist', () => {
     expect(derivedDone('policies', { policiesToSign: 0 })).toBe(true);
     expect(derivedDone('policies', { policiesToSign: 2 })).toBe(false);
     expect(derivedDone('other', {})).toBeNull();
+  });
+  it('readiness for the first shift: awaiting checks wins, then other "before the first shift" items, otherwise ready', () => {
+    expect(readiness({ missingChecks: [], openBeforeFirstShift: [] })).toBe('ready');
+    expect(readiness({ missingChecks: ['DBS check'], openBeforeFirstShift: [] })).toBe('awaiting_checks');
+    expect(readiness({ missingChecks: [], openBeforeFirstShift: [{ kind: 'compliance', label: 'Right to work checked' }] })).toBe('awaiting_checks');
+    expect(readiness({ missingChecks: [], openBeforeFirstShift: [{ kind: 'other', label: 'Induction day' }] })).toBe('onboarding_outstanding');
+    expect(readiness({ missingChecks: ['DBS check'], openBeforeFirstShift: [{ kind: 'other', label: 'Induction day' }] })).toBe('awaiting_checks');
   });
 });

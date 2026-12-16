@@ -303,15 +303,124 @@ describe('Recruitment and new starters', () => {
     expect(chk.body.checks.find((x: any) => x.code === 'COMPLIANCE_GAP').message).toContain('DBS');
   });
 
-  it('the recruiter sees every home; staff and finance see nothing', async () => {
+  it('the recruiter sees only the homes they are granted (Court and Lodge), and no staff checks; staff and finance see nothing', async () => {
     const all = await c.recruiter.get('/recruitment/vacancies');
-    expect(new Set(all.body.vacancies.map((v: any) => v.location_id)).size).toBe(3);
+    expect([...new Set(all.body.vacancies.map((v: any) => v.location_id))].sort()).toEqual([LODGE, COURT]);
+    const manorVac = await one(db(), `SELECT id FROM vacancy WHERE location_id=$1 LIMIT 1`, [MANOR]);
+    expect(s(await c.recruiter.get(`/recruitment/vacancies/${manorVac!.id}`))).toBe(404);
+    expect(s(await c.recruiter.get(`/recruitment/vacancies?location=${MANOR}`))).toBe(403);
+    expect(s(await c.recruiter.get('/compliance'))).toBe(403);
+    expect(s(await c.recruiter.get('/reviews'))).toBe(403);
+    expect(s(await c.recruiter.get('/people'))).toBe(403);
     const court = await c.managerCourt.get('/recruitment/vacancies');
     expect(court.body.vacancies.every((v: any) => v.location_id === COURT)).toBe(true);
     const st = await staff();
     expect(s(await st.client.get('/recruitment/vacancies'))).toBe(403);
     expect(s(await c.finance.get('/recruitment/vacancies'))).toBe(403);
-    expect(s(await c.recruiter.get('/reviews'))).toBe(403);
+  });
+
+  it('people who can only view recruitment see names and stages, not candidates\' contact details', async () => {
+    const v = await one(db(), `SELECT id FROM vacancy WHERE location_id=$1 AND title='Care assistant (nights)'`, [COURT]);
+    const dep = await c.deputyCourt.get(`/recruitment/vacancies/${v!.id}`);
+    expect(dep.body.candidates.length).toBeGreaterThan(0);
+    expect(dep.body.candidates.every((x: any) => x.email === '' && x.phone === '' && x.contactHidden)).toBe(true);
+    const one1 = await c.deputyCourt.get(`/recruitment/candidates/${dep.body.candidates[0].id}`);
+    expect(one1.body.candidate.email).toBe('');
+    const mgr = await c.managerCourt.get(`/recruitment/vacancies/${v!.id}`);
+    expect(mgr.body.candidates.some((x: any) => x.email.endsWith('@example.test'))).toBe(true);
+  });
+
+  it('new starter readiness: awaiting checks until the required checks are in place, then ready for the first shift', async () => {
+    const v = await c.hr.post('/recruitment/vacancies', { title: 'Readiness test (fictional)', jobRoleId: (await one(db(), `SELECT id FROM job_role WHERE code='CARE_ASSISTANT'`))!.id, locationId: LODGE, contractType: 'contracted', minutesWeek: 1200, positions: 1, status: 'open' });
+    const cand = await c.hr.post(`/recruitment/vacancies/${v.body.id}/candidates`, { firstName: 'Rhea', lastName: 'Readiness', email: 'rhea.readiness@example.test' });
+    for (const stage of ['shortlisted', 'offered', 'accepted']) expect(s(await c.hr.post(`/recruitment/candidates/${cand.body.id}/stage`, { stage }))).toBe(200);
+    const st = await c.hr.post(`/recruitment/candidates/${cand.body.id}/start`, { startDate: addDays(today(), 14) });
+    const r1 = (await c.managerLodge.get(`/people/${st.body.employeeId}/onboarding`)).body.readiness;
+    expect(r1.status).toBe('awaiting_checks');
+    expect(r1.missingChecks).toEqual(expect.arrayContaining(['DBS check', 'Right to work']));
+    await c.hr.post('/compliance/records', { employeeId: st.body.employeeId, typeCode: 'RTW', checkedOn: today(), outcome: 'satisfactory' });
+    await c.hr.post('/compliance/records', { employeeId: st.body.employeeId, typeCode: 'DBS', checkedOn: today(), outcome: 'pending' });
+    expect((await c.managerLodge.get(`/people/${st.body.employeeId}/onboarding`)).body.readiness.missingChecks).toEqual(['DBS check']);
+    await c.hr.post('/compliance/records', { employeeId: st.body.employeeId, typeCode: 'DBS', checkedOn: today(), outcome: 'satisfactory' });
+    const r3 = (await c.managerLodge.get(`/people/${st.body.employeeId}/onboarding`)).body.readiness;
+    expect(r3.status).toBe('ready');
+    expect(r3.otherOpen).toBeGreaterThan(0);
+    const list = (await c.hr.get('/recruitment/new-starters')).body.find((x: any) => x.id === st.body.employeeId);
+    expect(list.readiness.status).toBe('ready');
+  });
+});
+
+describe('HR confidential meeting notes (stage 4 review)', () => {
+  it('three levels: the summary is shared, private notes are for managers and HR, HR confidential notes need review.confidential', async () => {
+    const e = await staff(LODGE);
+    expect(s(await c.managerLodge.post('/reviews', { employeeId: e.id, kind: 'supervision', meetingDate: today(), summary: 'x', hrConfidentialNotes: 'not allowed', share: false }))).toBe(403);
+    const r = await c.hr.post('/reviews', { employeeId: e.id, kind: 'supervision', meetingDate: today(), summary: 'Shared summary (fictional)', privateNotes: 'MANAGER-PRIVATE', hrConfidentialNotes: 'HR-CONFIDENTIAL-XYZ', share: true });
+    expect(s(r)).toBe(200);
+    const hr = await c.hr.get(`/people/${e.id}/reviews`);
+    expect(hr.body.reviews.find((x: any) => x.id === r.body.id).hr_confidential_notes).toBe('HR-CONFIDENTIAL-XYZ');
+    expect((await auditFor('review.confidential_viewed', e.id)).length).toBeGreaterThan(0);
+    const mgr = await c.managerLodge.get(`/people/${e.id}/reviews`);
+    const mr = mgr.body.reviews.find((x: any) => x.id === r.body.id);
+    expect(mr.private_notes).toBe('MANAGER-PRIVATE');
+    expect('hr_confidential_notes' in mr).toBe(false);
+    expect(JSON.stringify(mgr.body)).not.toContain('HR-CONFIDENTIAL-XYZ');
+    expect(s(await c.managerLodge.post(`/reviews/${r.body.id}`, { hrConfidentialNotes: 'overwrite' }))).toBe(403);
+    const mine = JSON.stringify((await e.client.get('/me/reviews')).body);
+    expect(mine).toContain('Shared summary');
+    expect(mine).not.toContain('MANAGER-PRIVATE');
+    expect(mine).not.toContain('HR-CONFIDENTIAL-XYZ');
+    expect(JSON.stringify(await auditFor('review.recorded', e.id))).not.toContain('HR-CONFIDENTIAL-XYZ');
+    // A manager editing private notes leaves the HR confidential part untouched
+    expect(s(await c.managerLodge.post(`/reviews/${r.body.id}`, { privateNotes: 'MANAGER-PRIVATE 2' }))).toBe(200);
+    expect((await one(db(), `SELECT hr_confidential_notes FROM people_review WHERE id=$1`, [r.body.id]))!.hr_confidential_notes).toBe('HR-CONFIDENTIAL-XYZ');
+  });
+});
+
+describe('Leavers keep their records (stage 4 review)', () => {
+  it('when someone leaves, their meetings, checks, probation, policy confirmations and actions are kept and HR can still read them', async () => {
+    const e = await staff(MANOR);
+    await c.managerManor.post('/reviews', { employeeId: e.id, kind: 'supervision', meetingDate: today(), summary: 'Before leaving (fictional)', share: true, actions: [{ description: 'An action', ownerKind: 'employee' }] });
+    const count = async (t: string) => (await one(db(), `SELECT count(*)::int AS n FROM ${t} WHERE employee_id=$1`, [e.id]))!.n;
+    const tables = ['people_review', 'agreed_action', 'compliance_record', 'policy_acknowledgement', 'employment_history', 'employee_document'];
+    const before: Record<string, number> = {};
+    for (const t of tables) before[t] = await count(t);
+    expect(s(await c.hr.post(`/people/${e.id}/status`, { status: 'left', effectiveDate: addDays(today(), -1), reason: 'Resigned (fictional)' }))).toBe(200);
+    for (const t of tables) expect(await count(t), t).toBeGreaterThanOrEqual(before[t]);
+    expect((await one(db(), `SELECT employment_status FROM employee WHERE id=$1`, [e.id]))!.employment_status).toBe('left');
+    const rv = await c.hr.get(`/people/${e.id}/reviews`);
+    expect(rv.body.reviews.some((x: any) => x.summary === 'Before leaving (fictional)')).toBe(true);
+    expect(s(await c.hr.get(`/people/${e.id}/compliance`))).toBe(200);
+    expect(s(await c.hr.get(`/people/${e.id}/training`))).toBe(200);
+    // No new meetings for someone who has left, and their sign-in no longer works
+    expect(s(await c.managerManor.post('/reviews', { employeeId: e.id, kind: 'supervision', meetingDate: today(), summary: 'x', share: false }))).toBe(409);
+    expect(s(await e.client.get('/me/reviews'))).toBe(401);
+  });
+});
+
+describe('Example values stay marked until Ashmere approves them (stage 4 review)', () => {
+  it('editing an example policy, check type, course or setting keeps the Example mark; only an explicit approval removes it, and that is audited', async () => {
+    const pol = await one(db(), `SELECT id, title FROM policy WHERE code='EXAMPLE_UNIFORM'`);
+    expect(s(await c.hr.post('/policies', { id: pol!.id, title: pol!.title, category: 'Workplace (example)', jobRoleIds: [] }))).toBe(200);
+    expect((await one(db(), `SELECT is_example FROM policy WHERE id=$1`, [pol!.id]))!.is_example).toBe(true);
+    const dbs = await one(db(), `SELECT name, description, has_reference FROM compliance_type WHERE code='DBS'`);
+    const roles = (await q(db(), `SELECT job_role_id FROM compliance_requirement WHERE type_code='DBS' AND ended_at IS NULL`)).map((r) => r.job_role_id);
+    expect(s(await c.hr.post('/compliance/types', { code: 'DBS', name: dbs!.name, description: 'edited', hasReference: true, jobRoleIds: roles }))).toBe(200);
+    expect((await one(db(), `SELECT is_example FROM compliance_type WHERE code='DBS'`))!.is_example).toBe(true);
+    const course = await one(db(), `SELECT * FROM training_course WHERE code='FIRE'`);
+    expect(s(await c.hr.put(`/training/courses/${course!.id}`, { name: course!.name, category: course!.category, renewalMonths: null, evidenceRequired: true, active: true }))).toBe(200);
+    expect((await one(db(), `SELECT is_example FROM training_course WHERE id=$1`, [course!.id]))!.is_example).toBe(true);
+    expect(s(await c.hr.put('/settings/reviews.due_soon_days', { value: 21, reason: 'trying a value (fictional)' }))).toBe(200);
+    expect((await one(db(), `SELECT is_example FROM setting WHERE key='reviews.due_soon_days'`))!.is_example).toBe(true);
+    // Explicit approvals
+    expect(s(await c.hr.post('/compliance/types', { code: 'DBS', name: dbs!.name, description: 'edited', hasReference: true, jobRoleIds: roles, approveExample: true }))).toBe(200);
+    expect((await one(db(), `SELECT is_example FROM compliance_type WHERE code='DBS'`))!.is_example).toBe(false);
+    expect((await one(db(), `SELECT bool_or(is_example) AS any FROM compliance_requirement WHERE type_code='DBS' AND ended_at IS NULL`))!.any).toBe(false);
+    expect(s(await c.hr.put('/settings/reviews.due_soon_days', { value: 14, reason: 'approved (fictional test)', approveExample: true }))).toBe(200);
+    expect((await one(db(), `SELECT is_example FROM setting WHERE key='reviews.due_soon_days'`))!.is_example).toBe(false);
+    expect((await auditFor('example.approved', 'DBS'))).toHaveLength(1);
+    expect((await auditFor('example.approved', 'reviews.due_soon_days'))).toHaveLength(1);
+    // Managers cannot approve examples
+    expect(s(await c.managerCourt.put('/settings/compliance.rota_check', { value: 'warning', reason: 'try', approveExample: true }))).toBe(403);
   });
 });
 

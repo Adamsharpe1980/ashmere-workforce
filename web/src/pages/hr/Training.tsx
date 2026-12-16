@@ -5,6 +5,7 @@ import { useApp } from '../../app-context';
 import { fmtDate, fmtDateTime } from '../../format';
 import { Empty, ErrorBox, ExamplePill, Loading, Modal, useLoad } from '../../components/ui';
 import { HomeFilter, TRAINING_STATE, readBase64, useDefaultHome } from './common';
+import { ApproveExample } from './People';
 
 const SHORT: Record<string, string> = { valid: '✓', due_soon: '!', expired: '✕', missing: '–', awaiting_verification: '?', rejected: '✕', not_required: '·', competent: '✓', not_yet_competent: '✕', not_assessed: '–', review_due: '!', review_overdue: '!' };
 const DELIVERY: Record<string, string> = { not_set: 'Not set', classroom: 'Classroom', online: 'Online', practical: 'Practical', mixed: 'Mixed' };
@@ -186,11 +187,11 @@ function Setup() {
 }
 
 function CourseModal({ c, duties, onClose, onDone }: { c: any; duties: string[]; onClose: () => void; onDone: () => void }) {
-  const [f, setF] = useState({ name: c.name ?? '', category: c.category ?? '', delivery: c.delivery ?? 'not_set', renewalMonths: c.renewal_months ?? '', evidenceRequired: c.evidence_required ?? true, dutyTag: c.duty_tag ?? '', active: c.active ?? true, reason: '' });
+  const [f, setF] = useState({ name: c.name ?? '', category: c.category ?? '', delivery: c.delivery ?? 'not_set', renewalMonths: c.renewal_months ?? '', evidenceRequired: c.evidence_required ?? true, dutyTag: c.duty_tag ?? '', active: c.active ?? true, reason: '', approveExample: false });
   const [err, setErr] = useState<unknown>(null);
   const renewalChanged = c.id && String(c.renewal_months ?? '') !== String(f.renewalMonths);
   const save = async () => {
-    const body = { name: f.name, category: f.category, delivery: f.delivery, renewalMonths: f.renewalMonths === '' ? null : Number(f.renewalMonths), evidenceRequired: f.evidenceRequired, dutyTag: f.dutyTag || null, active: f.active, reason: f.reason || undefined };
+    const body = { name: f.name, category: f.category, delivery: f.delivery, renewalMonths: f.renewalMonths === '' ? null : Number(f.renewalMonths), evidenceRequired: f.evidenceRequired, dutyTag: f.dutyTag || null, active: f.active, reason: f.reason || undefined, approveExample: f.approveExample || undefined };
     try { if (c.id) await put(`/training/courses/${c.id}`, body); else await post('/training/courses', body); onDone(); } catch (e) { setErr(e); }
   };
   return (
@@ -206,12 +207,13 @@ function CourseModal({ c, duties, onClose, onDone }: { c: any; duties: string[];
       <label className="row small"><input type="checkbox" checked={f.evidenceRequired} onChange={(e) => setF({ ...f, evidenceRequired: e.target.checked })} /> A certificate is needed before the record can be verified</label>
       <label className="row small"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Active</label>
       {renewalChanged && <label className="field">Reason for changing the renewal interval<input value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="For example: confirmed by the owner on …" /></label>}
+      {c.is_example && <ApproveExample checked={f.approveExample} onChange={(v) => setF({ ...f, approveExample: v })} />}
     </Modal>
   );
 }
 
 function CompetencyModal({ c, roles, duties, onClose, onDone }: { c: any; roles: any[]; duties: string[]; onClose: () => void; onDone: () => void }) {
-  const [f, setF] = useState({ name: c.name ?? '', description: c.description ?? '', dutyTag: c.duty_tag ?? '', active: c.active ?? true, jobRoleIds: (c.requirements ?? []).map((r: any) => r.jobRoleId) as number[] });
+  const [f, setF] = useState({ name: c.name ?? '', description: c.description ?? '', dutyTag: c.duty_tag ?? '', active: c.active ?? true, jobRoleIds: (c.requirements ?? []).map((r: any) => r.jobRoleId) as number[], approveExample: false });
   const [err, setErr] = useState<unknown>(null);
   const save = async () => { try { const b = { ...f, dutyTag: f.dutyTag || null }; if (c.id) await put(`/training/competencies/${c.id}`, b); else await post('/training/competencies', b); onDone(); } catch (e) { setErr(e); } };
   return (
@@ -221,6 +223,7 @@ function CompetencyModal({ c, roles, duties, onClose, onDone }: { c: any; roles:
       <label className="field">Description<input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
       <label className="field">Linked rota duty<select value={f.dutyTag} onChange={(e) => setF({ ...f, dutyTag: e.target.value })}><option value="">None</option>{duties.map((d) => <option key={d} value={d}>{d}</option>)}</select></label>
       <fieldset className="field"><legend>Required for</legend>{roles.map((r) => <label key={r.id} className="row small"><input type="checkbox" checked={f.jobRoleIds.includes(r.id)} onChange={(e) => setF({ ...f, jobRoleIds: e.target.checked ? [...f.jobRoleIds, r.id] : f.jobRoleIds.filter((x) => x !== r.id) })} /> {r.name}</label>)}</fieldset>
+      {c.is_example && <ApproveExample checked={f.approveExample} onChange={(v) => setF({ ...f, approveExample: v })} />}
     </Modal>
   );
 }

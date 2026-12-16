@@ -34,7 +34,7 @@ PostgreSQL 18 (embedded in .data/postgres, or any server via DATABASE_URL)
 
 ## Database
 
-72 tables, created by `db/migrations/001_init.sql` (stage 1), `002_employee_records.sql` (stage 2), `003_hr_programme.sql` and `004_attendance_missed_clock_out.sql` (stage 3) and `005_people_management.sql` (stage 4), applied automatically on start. Stage 4 server code is in `server/src/hr/` (reviews, compliance, policies, recruitment) with routes in `server/src/routes/people-mgmt.ts`; screens in `web/src/pages/hr/People.tsx` and `web/src/staff/People.tsx`. Stage 3 server code is in `server/src/hr/` (attendance, absence, holiday, training) with routes in `server/src/routes/hr.ts`; screens in `web/src/pages/hr/` and `web/src/staff/Hr.tsx`; migrations are tracked in `schema_migration`.
+72 tables (migrations up to `006_people_management_review.sql`), created by `db/migrations/001_init.sql` (stage 1), `002_employee_records.sql` (stage 2), `003_hr_programme.sql` and `004_attendance_missed_clock_out.sql` (stage 3) and `005_people_management.sql` (stage 4), applied automatically on start. Stage 4 server code is in `server/src/hr/` (reviews, compliance, policies, recruitment) with routes in `server/src/routes/people-mgmt.ts`; screens in `web/src/pages/hr/People.tsx` and `web/src/staff/People.tsx`. Stage 3 server code is in `server/src/hr/` (attendance, absence, holiday, training) with routes in `server/src/routes/hr.ts`; screens in `web/src/pages/hr/` and `web/src/staff/Hr.tsx`; migrations are tracked in `schema_migration`.
 
 | Area | Tables |
 |---|---|

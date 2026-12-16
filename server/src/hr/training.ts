@@ -80,15 +80,16 @@ export async function catalogue(db: Db) {
   };
 }
 
-export async function saveCourse(c: pg.PoolClient, u: CurrentUser, id: number | null, input: { name: string; code?: string; description?: string; category?: string; delivery?: string; renewalMonths: number | null; evidenceRequired: boolean; dutyTag?: string | null; active?: boolean; reason?: string }) {
+export async function saveCourse(c: pg.PoolClient, u: CurrentUser, id: number | null, input: { name: string; code?: string; description?: string; category?: string; delivery?: string; renewalMonths: number | null; evidenceRequired: boolean; dutyTag?: string | null; active?: boolean; reason?: string; approveExample?: boolean }) {
   requirePerm(u, 'training.manage');
   const before = id ? await one(c, `SELECT * FROM training_course WHERE id=$1`, [id]) : null;
   if (id && !before) throw new HttpError(404, 'Course not found.');
   if (before && before.renewal_months !== input.renewalMonths && !input.reason?.trim()) throw new HttpError(400, 'Changing the renewal interval needs a reason.');
   let courseId = id;
   if (id) {
-    await c.query(`UPDATE training_course SET name=$2, description=$3, category=$4, delivery=$5, renewal_months=$6, renewal_confirmed=$7, evidence_required=$8, duty_tag=$9, active=$10, is_example=false, updated_by=$11, updated_at=now() WHERE id=$1`,
-      [id, input.name.trim(), input.description?.trim() ?? '', input.category?.trim() ?? '', input.delivery ?? 'not_set', input.renewalMonths, input.renewalMonths != null, input.evidenceRequired, input.dutyTag || null, input.active ?? true, u.id]);
+    await c.query(`UPDATE training_course SET name=$2, description=$3, category=$4, delivery=$5, renewal_months=$6, renewal_confirmed=$7, evidence_required=$8, duty_tag=$9, active=$10, is_example=is_example AND NOT $12, updated_by=$11, updated_at=now() WHERE id=$1`,
+      [id, input.name.trim(), input.description?.trim() ?? '', input.category?.trim() ?? '', input.delivery ?? 'not_set', input.renewalMonths, input.renewalMonths != null, input.evidenceRequired, input.dutyTag || null, input.active ?? true, u.id, !!input.approveExample]);
+    if (before.is_example && input.approveExample) await audit(c, u, { action: 'example.approved', entityType: 'training_course', entityId: id, summary: `Course "${input.name.trim()}" marked as approved by Ashmere (no longer an example)` });
   } else {
     const code = (input.code?.trim() || input.name).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30);
     if (await one(c, `SELECT 1 FROM training_course WHERE code=$1`, [code])) throw new HttpError(409, 'A course with that code already exists.');
@@ -116,12 +117,14 @@ export async function setRequirement(c: pg.PoolClient, u: CurrentUser, input: { 
   return { ok: true };
 }
 
-export async function saveCompetency(c: pg.PoolClient, u: CurrentUser, id: number | null, input: { name: string; description?: string; dutyTag?: string | null; active?: boolean; jobRoleIds: number[] }) {
+export async function saveCompetency(c: pg.PoolClient, u: CurrentUser, id: number | null, input: { name: string; description?: string; dutyTag?: string | null; active?: boolean; jobRoleIds: number[]; approveExample?: boolean }) {
   requirePerm(u, 'training.manage');
   let compId = id;
   if (id) {
-    if (!await one(c, `SELECT 1 FROM competency WHERE id=$1`, [id])) throw new HttpError(404, 'Competency not found.');
-    await c.query(`UPDATE competency SET name=$2, description=$3, duty_tag=$4, active=$5, is_example=false WHERE id=$1`, [id, input.name.trim(), input.description?.trim() ?? '', input.dutyTag || null, input.active ?? true]);
+    const prev = await one(c, `SELECT is_example FROM competency WHERE id=$1`, [id]);
+    if (!prev) throw new HttpError(404, 'Competency not found.');
+    await c.query(`UPDATE competency SET name=$2, description=$3, duty_tag=$4, active=$5, is_example=is_example AND NOT $6 WHERE id=$1`, [id, input.name.trim(), input.description?.trim() ?? '', input.dutyTag || null, input.active ?? true, !!input.approveExample]);
+    if (prev.is_example && input.approveExample) await audit(c, u, { action: 'example.approved', entityType: 'competency', entityId: id, summary: `Competency "${input.name.trim()}" marked as approved by Ashmere (no longer an example)` });
   } else {
     const code = input.name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30);
     if (await one(c, `SELECT 1 FROM competency WHERE code=$1`, [code])) throw new HttpError(409, 'A competency with that name already exists.');

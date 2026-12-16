@@ -23,12 +23,12 @@ export async function peopleMgmtRoutes(app: FastifyInstance) {
   });
   app.get('/people/:id/reviews', async (req) => employeeReviews(db(), userOf(req), idParam(req)));
   app.post('/reviews', async (req) => {
-    const b = z.object({ employeeId: zId, kind: z.enum(['supervision', 'appraisal', 'probation_review']), meetingDate: zDate, summary: zText(5000), privateNotes: zText(5000).optional(),
+    const b = z.object({ employeeId: zId, kind: z.enum(['supervision', 'appraisal', 'probation_review']), meetingDate: zDate, summary: zText(5000), privateNotes: zText(5000).optional(), hrConfidentialNotes: zText(5000).optional(),
       nextDue: zDate.nullable().optional(), share: z.boolean(), actions: z.array(zAction).max(20).optional() }).parse(req.body);
     return tx((c) => recordReview(c, userOf(req), b));
   });
   app.post('/reviews/:id', async (req) => {
-    const b = z.object({ summary: zText(5000).optional(), privateNotes: zText(5000).optional(), nextDue: zDate.nullable().optional(), share: z.boolean().optional(), reason: z.string().max(500).optional() }).parse(req.body);
+    const b = z.object({ summary: zText(5000).optional(), privateNotes: zText(5000).optional(), hrConfidentialNotes: zText(5000).optional(), nextDue: zDate.nullable().optional(), share: z.boolean().optional(), reason: z.string().max(500).optional() }).parse(req.body);
     return tx((c) => updateReview(c, userOf(req), idParam(req), b));
   });
   app.post('/agreed-actions', async (req) => {
@@ -60,7 +60,7 @@ export async function peopleMgmtRoutes(app: FastifyInstance) {
   app.get('/compliance/setup', async (req) => { userOf(req); return complianceCatalogue(db()); });
   app.post('/compliance/types', async (req) => {
     const b = z.object({ code: z.string().nullable().optional(), name: z.string().trim().min(2).max(80), description: z.string().max(300).optional(), hasReference: z.boolean(), active: z.boolean().optional(),
-      jobRoleIds: z.array(zId).max(100), reason: z.string().max(500).optional() }).parse(req.body);
+      jobRoleIds: z.array(zId).max(100), reason: z.string().max(500).optional(), approveExample: z.boolean().optional() }).parse(req.body);
     return tx((c) => saveComplianceType(c, userOf(req), b.code ?? null, b));
   });
   app.get('/people/:id/compliance', async (req) => employeeCompliance(db(), userOf(req), idParam(req)));
@@ -81,7 +81,7 @@ export async function peopleMgmtRoutes(app: FastifyInstance) {
     return policyDetail(db(), userOf(req), idParam(req), { locationId: qy.location });
   });
   app.post('/policies', async (req) => {
-    const b = z.object({ id: zId.nullable().optional(), title: z.string().trim().min(3).max(120), category: z.string().max(60).optional(), jobRoleIds: z.array(zId).max(100), active: z.boolean().optional() }).parse(req.body);
+    const b = z.object({ id: zId.nullable().optional(), title: z.string().trim().min(3).max(120), category: z.string().max(60).optional(), jobRoleIds: z.array(zId).max(100), active: z.boolean().optional(), approveExample: z.boolean().optional() }).parse(req.body);
     return tx((c) => savePolicy(c, userOf(req), b.id ?? null, b));
   });
   app.post('/policies/:id/versions', async (req) => {

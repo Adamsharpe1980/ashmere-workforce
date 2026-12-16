@@ -15,7 +15,7 @@ import { now } from '../lib/clock.ts';
 import { loadSettings } from '../lib/settings.ts';
 import { addDays, londonDate } from '../lib/time.ts';
 import { notifyEmployee, notifyUser } from '../lib/notify.ts';
-import { requireOnEmployee } from '../people/access.ts';
+import { canOnEmployee, requireOnEmployee } from '../people/access.ts';
 
 export type ReviewKind = 'supervision' | 'appraisal' | 'probation_review';
 export const KIND_LABEL: Record<ReviewKind, string> = { supervision: 'Supervision', appraisal: 'Appraisal', probation_review: 'Probation review' };
@@ -88,6 +88,10 @@ export async function employeeReviews(db: Db, u: CurrentUser, employeeId: number
   const today = londonDate(now());
   const probations = await q(db, `SELECT * FROM probation WHERE employee_id=$1 ORDER BY start_date DESC, id DESC`, [employeeId]);
   const reviews = await q(db, `SELECT r.*, l.name AS home FROM people_review r JOIN location l ON l.id=r.location_id WHERE r.employee_id=$1 ORDER BY r.meeting_date DESC, r.id DESC`, [employeeId]);
+  const confidential = canOnEmployee(u, 'review.confidential', ref);
+  if (confidential && reviews.some((r) => r.hr_confidential_notes)) {
+    await audit(db, u, { action: 'review.confidential_viewed', entityType: 'employee', entityId: employeeId, locationId: ref.baseLocationId, summary: `HR confidential meeting notes for ${ref.name} viewed` });
+  }
   const actions = await q(db, `SELECT a.*, ua.display_name AS done_by_name FROM agreed_action a LEFT JOIN user_account ua ON ua.id=a.done_by WHERE a.employee_id=$1 ORDER BY (a.status='open') DESC, a.due_date NULLS LAST, a.id`, [employeeId]);
   const latest = (k: ReviewKind) => reviews.find((r) => r.kind === k);
   return {
@@ -98,7 +102,9 @@ export async function employeeReviews(db: Db, u: CurrentUser, employeeId: number
     nextSupervision: { due: latest('supervision')?.next_due ?? null, state: dueState(latest('supervision')?.next_due, today, s.reviewsDueSoonDays) },
     nextAppraisal: { due: latest('appraisal')?.next_due ?? null, state: dueState(latest('appraisal')?.next_due, today, s.reviewsDueSoonDays) },
     probations: probations.map((p) => ({ ...p, end_date: probationEnd(p), state: p.status === 'in_progress' ? dueState(probationEnd(p), today, s.reviewsDueSoonDays) : null })),
-    reviews: reviews.map((r) => ({ ...r, actions: actions.filter((a) => a.review_id === r.id) })),
+    canConfidential: confidential,
+    // HR confidential notes are removed for anyone without review.confidential, so their existence is not shown either
+    reviews: reviews.map(({ hr_confidential_notes, ...r }) => ({ ...r, ...(confidential ? { hr_confidential_notes } : {}), actions: actions.filter((a) => a.review_id === r.id) })),
     actions,
   };
 }
@@ -151,13 +157,14 @@ export async function closeProbation(c: pg.PoolClient, u: CurrentUser, id: numbe
 
 export interface ActionInput { description: string; ownerKind: 'employee' | 'manager'; dueDate?: string | null }
 
-export async function recordReview(c: pg.PoolClient, u: CurrentUser, input: { employeeId: number; kind: ReviewKind; meetingDate: string; summary: string; privateNotes?: string; nextDue?: string | null; share: boolean; actions?: ActionInput[] }) {
+export async function recordReview(c: pg.PoolClient, u: CurrentUser, input: { employeeId: number; kind: ReviewKind; meetingDate: string; summary: string; privateNotes?: string; hrConfidentialNotes?: string; nextDue?: string | null; share: boolean; actions?: ActionInput[] }) {
   const ref = await requireOnEmployee(c, u, 'review.manage', input.employeeId, 'any');
   if (input.employeeId === u.employeeId) throw new HttpError(403, 'Someone else must record your own meetings.');
   if (ref.status === 'left') throw new HttpError(409, `${ref.name} has left.`);
   if (input.meetingDate > londonDate(now())) throw new HttpError(400, 'The meeting date cannot be in the future.');
   if (input.nextDue && input.nextDue <= input.meetingDate) throw new HttpError(400, 'The next due date must be after the meeting.');
   if (input.share && !input.summary.trim()) throw new HttpError(400, 'Write a summary before sharing it.');
+  if (input.hrConfidentialNotes?.trim() && !canOnEmployee(u, 'review.confidential', ref)) throw new HttpError(403, 'Only people with access to HR confidential notes can add them.');
   let probationId: number | null = null;
   if (input.kind === 'probation_review') {
     const p = await one(c, `SELECT id FROM probation WHERE employee_id=$1 AND status='in_progress'`, [input.employeeId]);
@@ -166,9 +173,9 @@ export async function recordReview(c: pg.PoolClient, u: CurrentUser, input: { em
   }
   // Recorded against the home where the manager holds the permission (the base home if they can)
   const loc = can(u, 'review.manage', ref.baseLocationId) ? ref.baseLocationId : ref.homes.find((h) => can(u, 'review.manage', h))!;
-  const r = await one(c, `INSERT INTO people_review (employee_id, kind, probation_id, location_id, meeting_date, conducted_by, conducted_by_name, summary, private_notes, next_due, shared_at)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-    [input.employeeId, input.kind, probationId, loc, input.meetingDate, u.id, u.displayName, input.summary.trim(), input.privateNotes?.trim() ?? '', input.nextDue || null, input.share ? now() : null]);
+  const r = await one(c, `INSERT INTO people_review (employee_id, kind, probation_id, location_id, meeting_date, conducted_by, conducted_by_name, summary, private_notes, hr_confidential_notes, next_due, shared_at)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+    [input.employeeId, input.kind, probationId, loc, input.meetingDate, u.id, u.displayName, input.summary.trim(), input.privateNotes?.trim() ?? '', input.hrConfidentialNotes?.trim() ?? '', input.nextDue || null, input.share ? now() : null]);
   for (const a of input.actions ?? []) {
     if (!a.description.trim()) continue;
     await c.query(`INSERT INTO agreed_action (employee_id, review_id, description, owner_kind, due_date, created_by) VALUES ($1,$2,$3,$4,$5,$6)`, [input.employeeId, r!.id, a.description.trim(), a.ownerKind, a.dueDate || null, u.id]);
@@ -188,16 +195,17 @@ async function loadReview(c: pg.PoolClient | Db, u: CurrentUser, id: number) {
 }
 
 /** Edit a meeting record. Once the employee has acknowledged it, the shared summary is fixed; private notes and the next date can still change. */
-export async function updateReview(c: pg.PoolClient, u: CurrentUser, id: number, input: { summary?: string; privateNotes?: string; nextDue?: string | null; share?: boolean; reason?: string }) {
+export async function updateReview(c: pg.PoolClient, u: CurrentUser, id: number, input: { summary?: string; privateNotes?: string; hrConfidentialNotes?: string; nextDue?: string | null; share?: boolean; reason?: string }) {
   const { r, ref } = await loadReview(c, u, id);
   if (input.summary !== undefined && input.summary.trim() !== r.summary && r.acknowledged_at) throw new HttpError(409, `${ref.name} has acknowledged this summary, so it cannot be changed. Add a note to the private notes or record a new meeting.`);
   if (input.summary !== undefined && input.summary.trim() !== r.summary && r.shared_at && !input.reason?.trim()) throw new HttpError(400, 'Changing a shared summary needs a reason.');
   if (input.nextDue && input.nextDue <= r.meeting_date) throw new HttpError(400, 'The next due date must be after the meeting.');
+  if (input.hrConfidentialNotes !== undefined && !canOnEmployee(u, 'review.confidential', ref)) throw new HttpError(403, 'Only people with access to HR confidential notes can change them.');
   const summary = input.summary?.trim() ?? r.summary;
   if (input.share && !summary) throw new HttpError(400, 'Write a summary before sharing it.');
   const share = input.share && !r.shared_at;
-  await c.query(`UPDATE people_review SET summary=$2, private_notes=$3, next_due=$4, shared_at=COALESCE(shared_at, $5), updated_at=now() WHERE id=$1`,
-    [id, summary, input.privateNotes?.trim() ?? r.private_notes, input.nextDue !== undefined ? (input.nextDue || null) : r.next_due, share ? now() : null]);
+  await c.query(`UPDATE people_review SET summary=$2, private_notes=$3, next_due=$4, shared_at=COALESCE(shared_at, $5), hr_confidential_notes=$6, updated_at=now() WHERE id=$1`,
+    [id, summary, input.privateNotes?.trim() ?? r.private_notes, input.nextDue !== undefined ? (input.nextDue || null) : r.next_due, share ? now() : null, input.hrConfidentialNotes?.trim() ?? r.hr_confidential_notes]);
   await audit(c, u, { action: 'review.changed', entityType: 'employee', entityId: r.employee_id, locationId: r.location_id,
     summary: `${KIND_LABEL[r.kind as ReviewKind]} of ${r.meeting_date} for ${ref.name} updated${share ? ' and shared with the employee' : ''}`, before: { nextDue: r.next_due }, after: { nextDue: input.nextDue !== undefined ? input.nextDue : r.next_due }, reason: input.reason?.trim() || null });
   if (share) await notifyEmployee(c, r.employee_id, 'review.shared', `${KIND_LABEL[r.kind as ReviewKind]} notes to read`, `From your meeting on ${r.meeting_date} with ${r.conducted_by_name}. Please read and acknowledge them.`, { reviewId: id });

@@ -88,3 +88,8 @@ Owner decisions for this stage are listed in [PEOPLE-MANAGEMENT.md](PEOPLE-MANAG
 | D7 | Recruitment stages and the new starter checklist are examples. Creating the employee record needs HR (employee.manage). | Design / Settings → Permissions |
 | D8 | Home Managers can manage recruitment for their home; Deputies can view it. A separate Recruitment administrator role is offered. | Settings → Permissions |
 | D9 | Policy text in the test data is placeholder text and says so; no Ashmere policy wording was written. | Replace with Ashmere's own policies |
+| D10 | HR confidential meeting notes are for HR only (review.confidential); managers do not know they exist. | Settings → Permissions |
+| D11 | Recruitment administrators are granted per home; view-only recruitment users do not see candidates' contact details. | Settings → Permissions / Users |
+| D12 | Readiness for a first shift uses only the checks a role needs and checklist items marked "before the first shift". | People management → Staff checks; checklist template |
+| D13 | An Example mark is removed only by an explicit, audited approval, never by editing. | Each edit form |
+| D14 | Leavers' records are never deleted by the system until Ashmere sets retention rules. | Owner decision |

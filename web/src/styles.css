@@ -313,3 +313,6 @@ tr.clickable { cursor: pointer; } tr.clickable:hover td { background: var(--teal
 .pipe-card:hover { border-color: var(--teal); }
 .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--teal); text-decoration: underline; cursor: pointer; }
 .policy-read { white-space: pre-wrap; font-size: .92rem; line-height: 1.5; }
+.hr-note { background: var(--danger-bg); border-left: 3px solid var(--danger-solid); padding: 6px 10px; margin-top: 6px; border-radius: 4px; }
+.hr-note .tiny { color: var(--danger); font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.approve-example { border: 1px dashed #c3a8e6; background: #F8F4FD; border-radius: 6px; padding: 8px 10px; margin: 8px 0; }

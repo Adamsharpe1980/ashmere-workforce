@@ -47,7 +47,7 @@ npm start          # http://localhost:4300   Staff App: http://localhost:4300/st
 | HR (stage 4) | Riley Pemberton | People management → Probation & reviews, Staff checks, Policies (open one to see sign-off by home), Recruitment (open **Care assistant (nights)** → Dylan Kimberley → set up as a new starter) |
 | Home Manager (stage 4) | Abigail Ashworth (Sutton Lodge) | Employee profile → **Probation & reviews** → Record a supervision (with private notes and actions); **Checks & starter** shows status only |
 | Recent starter (stage 4) | Harriet Bulwell | Staff App: Home shows a meeting note to read and a policy to sign; Me → Probation and reviews, Policies, My checks |
-| Recruitment administrator | Sam Kettering | Recruitment across all three homes |
+| Recruitment administrator | Sam Kettering | Recruitment for Sutton Court and Sutton Lodge only |
 | Finance | Jo Whitlock | Hours & pay periods → approve planned v actual differences; call-out payroll review |
 | Technical administrator | Casey Holt | User accounts only |
 

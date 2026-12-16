@@ -1,15 +1,15 @@
 # Testing
 
-| Suite | Command | What it covers | Result (16 Dec 2026, stage 4) |
+| Suite | Command | What it covers | Result (16 Dec 2026, stage 4 after review) |
 |---|---|---|---|
 | Type checks | `npm run typecheck` | Server and web TypeScript | Pass |
-| Unit | `npm run test:unit` | Time and clock changes, overnight shifts, breaks, payroll calendar and bank holidays, every allocation check and restriction, overtime labels; employee-record checks, leave year, password rules, fictional-data guard; attendance flags, training and competency states, the rota training check; meeting due dates, probation end, staff check states, the rota compliance check, recruitment stages and the new starter checklist | 57 passed |
-| Integration | `npm run test:integration` | The API and database together, as each role, for all 22 scenarios plus security; Employee Records and Staff App; attendance, absence, holiday and training (stage 3); probation and reviews, staff checks, policies and recruitment, with permissions and staff isolation (stage 4) | 181 passed |
+| Unit | `npm run test:unit` | Time and clock changes, overnight shifts, breaks, payroll calendar and bank holidays, every allocation check and restriction, overtime labels; employee-record checks, leave year, password rules, fictional-data guard; attendance flags, training and competency states, the rota training check; meeting due dates, probation end, staff check states, the rota compliance check, recruitment stages, the new starter checklist and first-shift readiness | 58 passed |
+| Integration | `npm run test:integration` | The API and database together, as each role, for all 22 scenarios plus security; Employee Records and Staff App; attendance, absence, holiday and training (stage 3); probation and reviews, staff checks, policies and recruitment, with permissions and staff isolation (stage 4); HR confidential notes, recruiter scope, leavers' records, readiness and example approvals (stage 4 review) | 186 passed |
 | Persistence | `npm run test:persistence` | A setting change and a new employee record (with contacts and history) survive a normal restart and an abrupt stop; a reset restores the fictional data | 16 checks passed (now including an absence with its HR-only reason, a carry-over, a training record, a DBS check, a probation and a policy version) |
 | End-to-end | `npm run test:e2e` | The real Management Website and Staff App in Chrome, scenario by scenario; then a new starter from HR to Staff App to holiday approval; then clocking, sickness, holiday cancellation and certificate checks; then a supervision acknowledged in the Staff App, a policy signed, a DBS check recorded and a candidate set up as a new starter | 28 passed (14 for the 22 scenarios, 4 for stage 2, 6 for stage 3, 4 for stage 4) |
 | Everything | `npm run test:all` | All of the above, with a fresh build | |
 
-Unit and integration tests run with `npm test` (238 tests). With end-to-end, 266 automated tests in all, plus 16 persistence checks. Integration tests start their own embedded database in `.data/test-postgres` and reload the fictional organisation for each test file. End-to-end tests start the app on port 4310 with its own database in `.data/e2e-postgres`. Neither touches the data you use when running the app.
+Unit and integration tests run with `npm test` (244 tests). With end-to-end, 272 automated tests in all, plus 16 persistence checks. Integration tests start their own embedded database in `.data/test-postgres` and reload the fictional organisation for each test file. End-to-end tests start the app on port 4310 with its own database in `.data/e2e-postgres`. Neither touches the data you use when running the app.
 
 The first end-to-end run needs a browser: `npx playwright install chromium`, or point `PW_CHROME` at an installed Chrome (`set PW_CHROME=C:\Program Files\Google\Chrome\Application\chrome.exe`).
 
@@ -98,3 +98,8 @@ The integration tests pin the clock to 10:00 London time on the day they run, so
 | Staff checks | HR-only reference, notes and scan; managers see status only; staff see their own status; replace and withdraw; rota warning, block and off by setting; check types HR-only and audited | HR records a DBS check; the Home Manager sees "In place" but not the reference |
 | Policies | Audience by job role; only they are asked; confirm once; new versions need confirming again; drafts are not shown; PDF only and only to people it applies to | A member of staff reads and signs; HR's count goes up |
 | Recruitment | Fictional-data guard; allowed stage moves; history; home scoping; deputy can view not change; the recruiter cannot create the employee record; new starter record and checklist; checklist ticks itself from checks; rota warns about the missing DBS | HR sets up an accepted candidate as a new starter and lands on the checklist |
+| HR confidential notes | Managers cannot write or read them and do not see the field; HR can; viewing is audited; staff see neither private part; a manager's edit leaves them untouched | |
+| Recruiter scope | Only granted homes; no checks, reviews or employee records; view-only users see no contact details | |
+| Leavers | Nothing deleted on leaving; HR can still read every part; no new meetings; sign-in closed | |
+| Readiness | Awaiting checks until DBS and right to work are in place, then ready | Readiness shows "Awaiting checks" and names DBS for a new starter |
+| Examples | Editing keeps the mark; only an explicit approval removes it, audited; managers cannot approve | |

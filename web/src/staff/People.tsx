@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { api, post } from '../api';
 import { useApp } from '../app-context';
 import { fmtDate, fmtDateTime } from '../format';
-import { Empty, ErrorBox, Loading, Modal, useLoad } from '../components/ui';
+import { Empty, ErrorBox, ExamplePill, Loading, Modal, useLoad } from '../components/ui';
 import { CHECK, KIND } from '../pages/hr/People';
 
 const d = (v: string | null | undefined) => (v ? fmtDate(v, { year: true }) : '—');
@@ -81,7 +81,7 @@ export function MyPolicies() {
       <div className="scard"><strong>{data.toSign === 0 ? 'You are up to date.' : `${data.toSign} to read and sign`}</strong><div className="tiny muted">Policies that apply to your role. The ones in this test system are fictional placeholders.</div></div>
       {data.policies.length === 0 ? <Empty>No policies.</Empty> : data.policies.map((p: any) => (
         <button key={p.version_id} className="scard" style={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', cursor: 'pointer' }} onClick={() => setOpen(p)} data-testid="my-policy">
-          <div className="row" style={{ justifyContent: 'space-between' }}><strong>{p.title}</strong>{p.toSign ? <span className={`pill ${p.overdue ? 'bad' : 'warn'}`}>{p.overdue ? 'Overdue' : 'To sign'}</span> : p.acknowledged_at ? <span className="pill ok">Signed</span> : <span className="pill">For information</span>}</div>
+          <div className="row" style={{ justifyContent: 'space-between' }}><strong>{p.title} {p.is_example && <ExamplePill />}</strong>{p.toSign ? <span className={`pill ${p.overdue ? 'bad' : 'warn'}`}>{p.overdue ? 'Overdue' : 'To sign'}</span> : p.acknowledged_at ? <span className="pill ok">Signed</span> : <span className="pill">For information</span>}</div>
           <div className="tiny muted">Version {p.version_label} · from {d(p.effective_date)}{p.toSign && p.signoff_due ? ` · please sign by ${d(p.signoff_due)}` : ''}{p.acknowledged_at ? ` · you signed ${fmtDateTime(p.acknowledged_at)}` : ''}</div>
         </button>
       ))}

@@ -105,14 +105,14 @@ export async function hrRoutes(app: FastifyInstance) {
   app.get('/training/verification', async (req) => verificationQueue(db(), userOf(req)));
   const zCourse = z.object({ name: z.string().trim().min(2).max(120), code: z.string().trim().max(30).optional(), description: z.string().max(500).optional(), category: z.string().max(60).optional(),
     delivery: z.enum(['not_set', 'classroom', 'online', 'practical', 'mixed']).optional(), renewalMonths: z.number().int().min(1).max(120).nullable(), evidenceRequired: z.boolean(), dutyTag: z.string().max(60).nullable().optional(),
-    active: z.boolean().optional(), reason: z.string().max(300).optional() });
+    active: z.boolean().optional(), reason: z.string().max(300).optional(), approveExample: z.boolean().optional() });
   app.post('/training/courses', async (req) => tx((c) => saveCourse(c, userOf(req), null, zCourse.parse(req.body))));
   app.put('/training/courses/:id', async (req) => tx((c) => saveCourse(c, userOf(req), idParam(req), zCourse.parse(req.body))));
   app.put('/training/requirements', async (req) => {
     const b = z.object({ courseId: zId, jobRoleId: zId, level: z.enum(['required', 'recommended', 'none']), reason: z.string().trim().max(300).default('') }).parse(req.body);
     return tx((c) => setRequirement(c, userOf(req), b));
   });
-  const zComp = z.object({ name: z.string().trim().min(2).max(120), description: z.string().max(500).optional(), dutyTag: z.string().max(60).nullable().optional(), active: z.boolean().optional(), jobRoleIds: z.array(zId).max(30) });
+  const zComp = z.object({ name: z.string().trim().min(2).max(120), description: z.string().max(500).optional(), dutyTag: z.string().max(60).nullable().optional(), active: z.boolean().optional(), jobRoleIds: z.array(zId).max(30), approveExample: z.boolean().optional() });
   app.post('/training/competencies', async (req) => tx((c) => saveCompetency(c, userOf(req), null, zComp.parse(req.body))));
   app.put('/training/competencies/:id', async (req) => tx((c) => saveCompetency(c, userOf(req), idParam(req), zComp.parse(req.body))));
   app.post('/training/records', { bodyLimit: 30_000_000 }, async (req) => {

@@ -64,11 +64,17 @@ async function loadVacancy(db: Db, u: CurrentUser, id: number, perm: 'recruitmen
   return v;
 }
 
+/** Candidates' contact details are only for people who manage recruitment at that home; viewers see names and stages. */
+function maskCandidate(c: any, manage: boolean) {
+  return manage ? { ...c, contactHidden: false } : { ...c, email: '', phone: '', contactHidden: true };
+}
+
 export async function vacancyDetail(db: Db, u: CurrentUser, id: number) {
   const v = await loadVacancy(db, u, id, 'recruitment.view');
+  const manage = can(u, 'recruitment.manage', v.location_id);
   const candidates = await q(db, `SELECT c.*, e.employee_no FROM candidate c LEFT JOIN employee e ON e.id=c.employee_id WHERE c.vacancy_id=$1
       ORDER BY array_position(ARRAY['offered','accepted','interview','shortlisted','applied','started','rejected','withdrawn'], c.stage), c.created_at`, [id]);
-  return { vacancy: v, candidates: candidates.map((c) => ({ ...c, next: allowedNext(c.stage) })), canManage: can(u, 'recruitment.manage', v.location_id),
+  return { vacancy: v, candidates: candidates.map((c) => ({ ...maskCandidate(c, manage), next: allowedNext(c.stage) })), canManage: manage,
     canCreateEmployee: can(u, 'employee.manage', v.location_id) && can(u, 'recruitment.manage', v.location_id) };
 }
 
@@ -121,7 +127,7 @@ export async function candidateDetail(db: Db, u: CurrentUser, id: number) {
   if (!cand) throw new HttpError(404, 'Candidate not found.');
   const v = await loadVacancy(db, u, cand.vacancy_id, 'recruitment.view');
   const events = await q(db, `SELECT * FROM candidate_event WHERE candidate_id=$1 ORDER BY at DESC, id DESC`, [id]);
-  return { candidate: { ...cand, next: allowedNext(cand.stage) }, vacancy: v, events, canManage: can(u, 'recruitment.manage', v.location_id),
+  return { candidate: { ...maskCandidate(cand, can(u, 'recruitment.manage', v.location_id)), next: allowedNext(cand.stage) }, vacancy: v, events, canManage: can(u, 'recruitment.manage', v.location_id),
     canCreateEmployee: cand.stage === 'accepted' && !cand.employee_id && can(u, 'employee.manage', v.location_id) && can(u, 'recruitment.manage', v.location_id) };
 }
 
@@ -179,10 +185,23 @@ export function derivedDone(kind: string, facts: { complianceState?: string | nu
   return null;
 }
 
+export type Readiness = 'ready' | 'awaiting_checks' | 'onboarding_outstanding';
+export const READINESS_LABEL: Record<Readiness, string> = { ready: 'Ready for first shift', awaiting_checks: 'Awaiting checks', onboarding_outstanding: 'Onboarding outstanding' };
+
+/**
+ * Pure: is a new starter ready for their first shift? Uses only what Ashmere has set up: the staff checks their role
+ * needs, and checklist items marked "before the first shift". Awaiting checks wins over other outstanding items.
+ */
+export function readiness(input: { missingChecks: string[]; openBeforeFirstShift: { kind: string; label: string }[] }): Readiness {
+  if (input.missingChecks.length || input.openBeforeFirstShift.some((t) => t.kind === 'compliance')) return 'awaiting_checks';
+  if (input.openBeforeFirstShift.length) return 'onboarding_outstanding';
+  return 'ready';
+}
+
 export async function onboardingFor(db: Db, u: CurrentUser, employeeId: number) {
   const ref = await requireOnEmployee(db, u, 'employee.view', employeeId, 'any');
   const tasks = await q(db, `SELECT * FROM onboarding_task WHERE employee_id=$1 ORDER BY before_first_shift DESC, id`, [employeeId]);
-  if (!tasks.length) return { tasks: [], canEdit: false, outstandingBeforeFirstShift: 0 };
+  if (!tasks.length) return { tasks: [], canEdit: false, outstandingBeforeFirstShift: 0, readiness: null };
   const today = londonDate(now());
   const recs = await q(db, `SELECT type_code, outcome, expires_on, review_due, checked_on FROM compliance_record WHERE employee_id=$1 AND status='current'`, [employeeId]);
   const acct = await one(db, `SELECT is_active, must_set_password, last_login_at FROM user_account WHERE employee_id=$1`, [employeeId]);
@@ -196,7 +215,18 @@ export async function onboardingFor(db: Db, u: CurrentUser, employeeId: number) 
     const status = t.status === 'not_needed' ? 'not_needed' : derived === null ? t.status : derived ? 'done' : 'open';
     return { id: t.id, label: t.label, kind: t.kind, beforeFirstShift: t.before_first_shift, status, automatic: derived !== null, doneBy: derived === null ? t.done_by_name : null, doneAt: derived === null ? t.done_at : null, note: t.note };
   });
-  return { tasks: out, canEdit: (canOnEmployee(u, 'employee.manage', ref, 'base') || canOnEmployee(u, 'recruitment.manage', ref, 'base')) && u.employeeId !== employeeId, outstandingBeforeFirstShift: out.filter((t) => t.beforeFirstShift && t.status === 'open').length };
+  const reqd = await q(db, `SELECT t.code, t.name FROM compliance_requirement r JOIN compliance_type t ON t.code=r.type_code AND t.active JOIN employee e ON e.job_role_id=r.job_role_id
+      WHERE e.id=$1 AND r.ended_at IS NULL ORDER BY t.sort_order`, [employeeId]);
+  const missingChecks = reqd.filter((t) => GAP_STATES.includes(complianceState(recs.find((r) => r.type_code === t.code), today, 0))).map((t) => t.name as string);
+  const openBefore = out.filter((t) => t.beforeFirstShift && t.status === 'open');
+  const status = readiness({ missingChecks, openBeforeFirstShift: openBefore });
+  const emp = await one(db, `SELECT start_date FROM employee WHERE id=$1`, [employeeId]);
+  return {
+    tasks: out, canEdit: (canOnEmployee(u, 'employee.manage', ref, 'base') || canOnEmployee(u, 'recruitment.manage', ref, 'base')) && u.employeeId !== employeeId,
+    outstandingBeforeFirstShift: openBefore.length,
+    readiness: { status, label: READINESS_LABEL[status], startDate: emp?.start_date ?? null, missingChecks, outstandingItems: openBefore.filter((t) => t.kind !== 'compliance').map((t) => t.label),
+      otherOpen: out.filter((t) => !t.beforeFirstShift && t.status === 'open').length },
+  };
 }
 
 export async function setOnboardingTask(c: pg.PoolClient, u: CurrentUser, id: number, input: { status: 'open' | 'done' | 'not_needed'; note?: string }) {
@@ -224,7 +254,7 @@ export async function newStarters(db: Db, u: CurrentUser) {
   for (const e of emps) {
     const o = await onboardingFor(db, u, e.id);
     const open = o.tasks.filter((t) => t.status === 'open').length;
-    if (open) out.push({ ...e, open, total: o.tasks.length, outstandingBeforeFirstShift: o.outstandingBeforeFirstShift });
+    if (open || o.readiness?.status !== 'ready') out.push({ ...e, open, total: o.tasks.length, outstandingBeforeFirstShift: o.outstandingBeforeFirstShift, readiness: o.readiness });
   }
   return out;
 }

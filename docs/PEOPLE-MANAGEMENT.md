@@ -4,6 +4,18 @@ Built after the owner's go-ahead on 16 December 2026 ("crack on with the rest of
 
 Every rule that needs an Ashmere decision is entered per record (a probation end date, a next-meeting date, a recheck date, a sign-off deadline) or held as an example setting or example reference data marked **Example**. No probation length, supervision or appraisal frequency, check renewal period, DBS level, sign-off deadline or retention period is assumed.
 
+## Changes after the owner's review (16 December 2026)
+
+| Point raised | What changed |
+|---|---|
+| Distinguish shared, private and confidential notes | A meeting record now has three parts. **Summary**: shared with the employee. **Private manager notes**: managers and HR (review.view), never the employee. **HR confidential notes**: a new permission, **review.confidential** (HR only by default). Without it the field is not returned at all, cannot be written, and its existence is not shown. Every view of records holding confidential notes is logged (`review.confidential_viewed`). Staff never receive either private part. |
+| Recruitment administrator scope | The role is now **granted per home** (like Home Manager), not organisation-wide, and no longer includes staff check status. The fictional recruiter has Sutton Court and Sutton Lodge only. People who can only view recruitment (Deputies) see candidates' names and stages but **not their contact details**. The recruitment administrator cannot see employee records, checks, reviews or the rota, and cannot create the employee record (HR does). |
+| Keep leavers' records | Confirmed and tested: when someone leaves, nothing is deleted. Meetings, actions, probation, checks, policy confirmations, documents and history stay, and HR can still open every tab. New meetings cannot be recorded for a leaver and their sign-in stops working. No retention period is applied: deletion waits for Ashmere's retention rules. |
+| New starter readiness | The new starter checklist and the New starters list show one status: **Ready for first shift**, **Awaiting checks** (a check the role needs is missing, pending or not cleared) or **Onboarding outstanding** (another "before the first shift" item is open). It names what is missing and how many other items are still open. |
+| Examples stay examples | Editing an example setting, check type, policy, course or competency **no longer removes the Example mark**. It is removed only when someone ticks "Ashmere has approved this", which is recorded in the audit history (`example.approved`). Placeholder policies also show the Example mark in the Staff App. |
+
+Database change: migration `006_people_management_review.sql` adds `people_review.hr_confidential_notes` and `setting.approved_by` / `approved_at`, makes the recruitment administrator role home-scoped and removes its staff-check permission. An existing organisation-wide recruitment administrator grant is left as it is (an administrator should replace it with per-home grants); resetting the test data applies the new grants.
+
 ## What is built
 
 ### Probation, supervision and appraisals
@@ -50,7 +62,8 @@ Only fictional candidates can be entered: an @example.test (or example.com/.org/
 
 | Permission | Granted to | Meaning |
 |---|---|---|
-| review.view | Home Manager, Deputy, HR | See probation, meeting records (including private notes) and actions |
+| review.view | Home Manager, Deputy, HR | See probation, meeting records (including private manager notes) and actions |
+| review.confidential | HR | Read and write HR confidential meeting notes (every view logged) |
 | review.manage | Home Manager, Deputy, HR | Record meetings, probation and actions |
 | compliance.view | Home Manager, Deputy, HR, Training lead | See whether checks are in place |
 | compliance.manage | HR | Record checks and see references, HR notes and scans; set up check types |
@@ -59,7 +72,7 @@ Only fictional candidates can be entered: an @example.test (or example.com/.org/
 | recruitment.view | Home Manager, Deputy, HR | See vacancies and candidates |
 | recruitment.manage | Home Manager, HR | Add vacancies and candidates, move stages |
 
-New role: **Recruitment administrator** (organisation-wide recruitment.view, recruitment.manage and compliance.view). Fictional user: Sam Kettering. Creating the employee record from a candidate also needs employee.manage (HR), so the recruitment administrator hands over to HR at that point. Ticking manual checklist items needs employee.manage or recruitment.manage at the person's base home.
+New role: **Recruitment administrator**, granted per home (recruitment.view and recruitment.manage for those homes only). Fictional user: Sam Kettering (Sutton Court and Sutton Lodge). Creating the employee record from a candidate also needs employee.manage (HR), so the recruitment administrator hands over to HR at that point. Ticking manual checklist items needs employee.manage or recruitment.manage at the person's base home.
 
 Home Managers and Deputies see their own home only. Someone who cannot see a person gets "not found". Staff use only `/api/me/...` routes, which return their own records.
 
@@ -98,6 +111,10 @@ Recorded: probation started, extended and closed; meetings recorded, changed, sh
 7. **New starter checklist:** the real steps, which must be done before a first shift, and who ticks them.
 8. **Retention:** how long meeting records, check records and scans, candidate records (successful and unsuccessful) and policy confirmations are kept.
 9. **"Due soon" window:** example 14 days for meetings, probation ends and check rechecks.
+10. **HR confidential notes:** who besides HR (if anyone) may read them, and what they may be used for.
+11. **Recruitment access:** whether recruitment administrators are wanted, for which homes, and whether Deputies should see candidates at all.
+12. **Approving examples:** who in Ashmere approves each example (settings, check types, policies, courses), so the Example marks can be removed.
+13. **Leavers:** how long each kind of leaver record is kept and who may still see it. Nothing is deleted until this is decided.
 
 ## Not built in this stage (by design)
 

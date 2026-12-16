@@ -3,6 +3,7 @@ import { api, put } from '../api';
 import { useApp } from '../app-context';
 import { fmtDate, fmtDateTime } from '../format';
 import { ErrorBox, ExamplePill, Loading, Modal, useLoad } from '../components/ui';
+import { ApproveExample } from './hr/People';
 
 export function SettingsPage() {
   const [tab, setTab] = useState('settings');
@@ -74,17 +75,19 @@ function ReasonFooter({ onClose, onSave, ok }: { onClose: () => void; onSave: ()
 function EditSetting({ row, onClose, onDone }: any) {
   const [v, setV] = useState(typeof row.value === 'string' ? row.value : JSON.stringify(row.value));
   const [reason, setReason] = useState('');
+  const [approve, setApprove] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const save = async () => {
     let value: unknown = v;
     if (typeof row.value === 'number') value = Number(v);
-    try { await put(`/settings/${row.key}`, { value, reason }); onDone(); } catch (e) { setErr(e); }
+    try { await put(`/settings/${row.key}`, { value, reason, approveExample: approve || undefined }); onDone(); } catch (e) { setErr(e); }
   };
   const options = row.key === 'publication.method' ? ['A', 'B'] : row.key === 'rota.cross_home_mode' ? ['block', 'block_with_override'] : row.key === 'notifications.channels' ? ['in_app', 'in_app_and_push'] : row.key === 'leave.overlap_scope' ? ['department', 'home'] : (row.key === 'training.rota_check' || row.key === 'compliance.rota_check') ? ['off', 'warning', 'block'] : null;
   return (
     <Modal title={`Change: ${row.label}`} onClose={onClose} footer={<ReasonFooter onClose={onClose} onSave={save} ok={reason.trim().length >= 3} />}>
       <ErrorBox error={err} /><p className="small">{row.description}</p>
       <label className="field">Value{options ? <select value={v} onChange={(e) => setV(e.target.value)}>{options.map((o) => <option key={o}>{o}</option>)}</select> : <input value={v} onChange={(e) => setV(e.target.value)} />}</label>
+      {row.is_example && <ApproveExample checked={approve} onChange={setApprove} />}
       <label className="field">Reason for the change<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
     </Modal>
   );

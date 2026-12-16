@@ -71,12 +71,15 @@ export async function policyDetail(db: Db, u: CurrentUser, id: number, input: { 
   };
 }
 
-export async function savePolicy(c: pg.PoolClient, u: CurrentUser, id: number | null, input: { title: string; category?: string; jobRoleIds: number[]; active?: boolean }) {
+export async function savePolicy(c: pg.PoolClient, u: CurrentUser, id: number | null, input: { title: string; category?: string; jobRoleIds: number[]; active?: boolean; approveExample?: boolean }) {
   requirePerm(u, 'policy.manage');
   let policyId = id;
   if (id) {
-    if (!await one(c, `SELECT 1 FROM policy WHERE id=$1`, [id])) throw new HttpError(404, 'Policy not found.');
-    await c.query(`UPDATE policy SET title=$2, category=$3, active=$4, is_example=false WHERE id=$1`, [id, input.title.trim(), input.category?.trim() ?? '', input.active ?? true]);
+    const prev = await one(c, `SELECT is_example FROM policy WHERE id=$1`, [id]);
+    if (!prev) throw new HttpError(404, 'Policy not found.');
+    // Editing keeps the Example mark: only an explicit approval removes it
+    await c.query(`UPDATE policy SET title=$2, category=$3, active=$4, is_example=is_example AND NOT $5 WHERE id=$1`, [id, input.title.trim(), input.category?.trim() ?? '', input.active ?? true, !!input.approveExample]);
+    if (prev.is_example && input.approveExample) await audit(c, u, { action: 'example.approved', entityType: 'policy', entityId: id, summary: `Policy "${input.title.trim()}" marked as approved by Ashmere (no longer an example)` });
     await c.query(`DELETE FROM policy_audience WHERE policy_id=$1`, [id]);
   } else {
     const code = input.title.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);

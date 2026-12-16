@@ -31,7 +31,7 @@ test('A Home Manager records a supervision; the employee reads and acknowledges 
   await mgr.getByRole('button', { name: 'Record a supervision' }).click();
   const dlg = mgr.getByRole('dialog');
   await dlg.getByLabel(/^Summary/).fill('Talked about the new rota pattern (fictional E2E).');
-  await dlg.getByLabel(/^Private notes/).fill('E2E-PRIVATE manager-only note');
+  await dlg.getByLabel(/^Private manager notes/).fill('E2E-PRIVATE manager-only note');
   await dlg.getByRole('button', { name: 'Add an action' }).click();
   await dlg.getByLabel('Action').fill('Read the updated handover guide (fictional)');
   await dlg.getByRole('button', { name: 'Save' }).click();
@@ -112,6 +112,7 @@ test('HR sets up an accepted candidate as a new starter with a checklist', async
   await expect(hr).toHaveURL(/tab=checks/);
   const ob = hr.getByTestId('onboarding');
   await expect(ob).toContainText('Right to work checked');
-  await expect(ob).toContainText('before the first shift');
+  await expect(hr.getByTestId('readiness')).toContainText('Awaiting checks');
+  await expect(hr.getByTestId('readiness')).toContainText('DBS check');
   await expect(hr.getByRole('heading', { name: 'Dylan Kimberley' })).toBeVisible();
 });

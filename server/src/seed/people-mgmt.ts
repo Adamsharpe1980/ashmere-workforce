@@ -24,7 +24,8 @@ export async function seedPeopleMgmt(c: pg.PoolClient, o: {
   mkUser: (email: string, name: string, employeeId: number | null, home: number | null, roles: [string, number | null][]) => Promise<number>;
 }) {
   const { today, hrUser, hrName, managers, loc, emps, mkUser } = o;
-  await mkUser('sam.kettering@example.test', 'Sam Kettering (Recruitment, fictional)', null, loc.HO, [['RECRUITER', null]]);
+  // Recruitment administrator for two homes only (granted per home)
+  await mkUser('sam.kettering@example.test', 'Sam Kettering (Recruitment, fictional)', null, loc.HO, [['RECRUITER', loc.COURT], ['RECRUITER', loc.LODGE]]);
   const mgr: Record<string, { userId: number; name: string }> = {};
   for (const h of Object.keys(managers)) mgr[h] = { userId: managers[h].userId, name: (await one(c, `SELECT display_name FROM user_account WHERE id=$1`, [managers[h].userId]))!.display_name };
 
@@ -125,6 +126,10 @@ export async function seedPeopleMgmt(c: pg.PoolClient, o: {
     await review(e, 'probation_review', 25, addDays(today, 5), 'Fictional probation review: settling in well, training on track.', { probationId: probIds[e.id], ack: false,
       privateNotes: 'Fictional: check references file is complete before confirming.', actions: [['Finish the remaining induction workbook', 'employee', 7, false]] });
   }
+
+  // A few HR confidential notes (visible only with review.confidential): three supervisions and the recent starter's probation review
+  await c.query(`UPDATE people_review SET hr_confidential_notes='Fictional HR confidential note: occupational health referral discussed with HR.' WHERE id IN (SELECT id FROM people_review WHERE kind='supervision' ORDER BY id LIMIT 3)`);
+  await c.query(`UPDATE people_review SET hr_confidential_notes='Fictional HR confidential note: reasonable adjustment agreed with HR.' WHERE kind='probation_review'`);
 
   // ---------------------------------------------------------------- example policies
   const roleId = async (code: string) => (await one(c, `SELECT id FROM job_role WHERE code=$1`, [code]))!.id as number;
