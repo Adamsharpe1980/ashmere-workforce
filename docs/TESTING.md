@@ -3,13 +3,13 @@
 | Suite | Command | What it covers | Result (16 Dec 2026) |
 |---|---|---|---|
 | Type checks | `npm run typecheck` | Server and web TypeScript | Pass |
-| Unit | `npm run test:unit` | Time and clock changes, overnight shifts, breaks, payroll calendar and bank holidays, every allocation check and restriction, overtime labels | 32 passed |
-| Integration | `npm run test:integration` | The API and database together, as each role, for all 22 scenarios plus security | 92 passed |
-| Persistence | `npm run test:persistence` | Data survives a normal restart and an abrupt stop; a reset restores the fictional data | 6 checks passed |
-| End-to-end | `npm run test:e2e` | The real Management Website and Staff App in Chrome, scenario by scenario | 14 passed (covering all 22 scenarios) |
+| Unit | `npm run test:unit` | Time and clock changes, overnight shifts, breaks, payroll calendar and bank holidays, every allocation check and restriction, overtime labels; employee-record checks, leave year, password rules, fictional-data guard | 41 passed |
+| Integration | `npm run test:integration` | The API and database together, as each role, for all 22 scenarios plus security; Employee Records and Staff App | 139 passed |
+| Persistence | `npm run test:persistence` | A setting change and a new employee record (with contacts and history) survive a normal restart and an abrupt stop; a reset restores the fictional data | 10 checks passed |
+| End-to-end | `npm run test:e2e` | The real Management Website and Staff App in Chrome, scenario by scenario; then a new starter from HR to Staff App to holiday approval | 18 passed (14 for the 22 scenarios, 4 for stage 2) |
 | Everything | `npm run test:all` | All of the above, with a fresh build | |
 
-Unit and integration tests run with `npm test` (124 tests). Integration tests start their own embedded database in `.data/test-postgres` and reload the fictional organisation for each test file. End-to-end tests start the app on port 4310 with its own database in `.data/e2e-postgres`. Neither touches the data you use when running the app.
+Unit and integration tests run with `npm test` (180 tests). With end-to-end, 198 automated tests in all, plus 10 persistence checks. Integration tests start their own embedded database in `.data/test-postgres` and reload the fictional organisation for each test file. End-to-end tests start the app on port 4310 with its own database in `.data/e2e-postgres`. Neither touches the data you use when running the app.
 
 The first end-to-end run needs a browser: `npx playwright install chromium`, or point `PW_CHROME` at an installed Chrome (`set PW_CHROME=C:\Program Files\Google\Chrome\Application\chrome.exe`).
 
@@ -42,6 +42,25 @@ The integration tests pin the clock to 10:00 London time on the day they run, so
 | 21 | Audit history | `security.test.ts` Scenario 21 | Scenario 21 |
 | 22 | Notifications reach the correct users | `cover.test.ts`, `security.test.ts` Scenario 22 | Scenarios 3, 8, 9, 10 |
 
+## Stage 2 tests (Employee Records and Staff App)
+
+| Area asked for | Where |
+|---|---|
+| Employee creation and editing | `employees.test.ts` "Employee creation and editing"; E2E "HR adds a new starter" |
+| Employee status changes | `employees.test.ts` "Employee status changes" (leaver in the past and future, not working, start date) |
+| Role assignments | `employees.test.ts` "Role assignments and permissions" |
+| Home authorisations | `employees.test.ts` "Home authorisations and cross-home records" |
+| Restricted information access | `employees.test.ts` "Restricted information" (Finance, Deputy, Home Manager, HR-only documents, audit of openings) |
+| Staff login | `staffapp.test.ts` "Staff sign-in" (setup code, wrong code, weak password, lock after 5 tries, password change); E2E "cannot sign in until they set their own password" |
+| Staff viewing their own rota | `staffapp.test.ts` "My Rota shows only my published shifts" |
+| Staff viewing their own profile | `staffapp.test.ts` "My Details shows my own record"; E2E "sees their own details" |
+| Staff trying to reach another employee's information | `staffapp.test.ts` "staff cannot reach the management side or another employee's record", documents, holiday and sickness tests; E2E |
+| Management permissions | `employees.test.ts` "Management permissions and notifications"; `security.test.ts` |
+| Cross-home employee records | `employees.test.ts` "one record per person"; `staffapp.test.ts` "Cross-home staff" |
+| Persistence across restarts | `npm run test:persistence` |
+| Links to the rota | `records.test.ts` (unit) and `employees.test.ts` (holiday, status, availability) |
+| Notifications ready for push | `employees.test.ts` "in-app notifications are delivered; push stays queued" |
+
 ## Defects found by testing and fixed
 
 1. *High*: "Positions from usual pattern" created only the first position on each day. Fixed and covered by a test.
@@ -53,3 +72,4 @@ The integration tests pin the clock to 10:00 London time on the day they run, so
 7. *Low*: the shift panel shared one reason box between "remove person" and "delete shift". Fixed.
 8. *High*: if the app window was closed abruptly, its private database could be left running and the next start failed. Found by the persistence check. Fixed: the app now stops a left-over database before starting, and shuts down cleanly when the window is closed. Covered by `npm run test:persistence`.
 9. *Medium*: a Home Manager could see staff from other homes (who are authorised to work at their home) in the staff list, but opening their record was refused. Found while taking review screenshots. Fixed, and covered by a test.
+10. *Low*: adding **Me** to the Staff App bottom bar first pushed Swaps out of it. Put back: the bar now has six items.

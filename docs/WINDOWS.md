@@ -50,12 +50,20 @@ Open **Command Prompt** in the project folder (in File Explorer, type `cmd` in t
 
 | Command | What it runs | Expected |
 |---|---|---|
-| `npm test` | Unit and integration tests (rules, rota, cover, swaps, hours, permissions) | All pass |
-| `npm run test:persistence` | Data survives restarts, an abrupt stop, and a reset | All checks pass |
-| `npx playwright install chromium` then `npm run test:e2e` | The 22 scenarios clicked through the real website and Staff App in a browser | All pass |
+| `npm test` | Unit and integration tests (rules, rota, cover, swaps, hours, permissions, employee records, Staff App) | 180 pass |
+| `npm run test:persistence` | Data (including a new employee record) survives restarts, an abrupt stop, and a reset | 10 checks pass |
+| `npx playwright install chromium` then `npm run test:e2e` | The 22 scenarios, and a new starter's sign-in and holiday request, clicked through the real website and Staff App in a browser | 18 pass |
 | `npm run test:all` | Type checks, unit and integration tests, build, end-to-end | All pass |
 
 The tests use their own separate databases, so they never touch your test data.
+
+### Try stage 2 by hand
+
+1. Sign in as **Riley Pemberton (HR)**. Employees → **+ Add employee**. Use an `@example.test` email and a 07700 900xxx number (the test environment refuses real-looking details).
+2. On the new profile, open **Sign-in & access** → **Create sign-in** and note the setup code.
+3. In a private browser window, go to <http://localhost:4300/activate>, enter the email and code, and choose a password. Sign in: you are in the Staff App as that person.
+4. In the Staff App: **Me** → My details, Availability, Holiday (request a day), Report sickness, Documents.
+5. Back on the website as the Home Manager for that home: **Holiday requests** → Approve, and **Record sickness** → "Reported in the Staff App".
 
 ## If something goes wrong
 

@@ -18,6 +18,9 @@ Everything below can be changed in the Management Website under **Settings & per
 | Payroll cut-off day | 19th | Confirmed by owner | End of each pay period (20th to 19th) |
 | Pay date | 5 working days after the cut-off | Confirmed by owner | Skips weekends and bank holidays |
 | Bank holiday calendar | England and Wales | **Example** | Used when working out the pay date |
+| Leave year starts | 01-01 (1 January) | **Example** (D-E2) | The leave year used for holiday balances. Entitlements themselves are entered per person by HR; none is assumed |
+| Notification channels | In-app only | **Example** (D-E8) | `in_app_and_push` queues push deliveries; they are skipped until a push service is connected |
+| Largest document upload | 5 MB | **Example** | Limit for employee documents (1 to 20 MB) |
 
 ## Shift patterns and breaks (Settings → Shift patterns)
 
@@ -58,7 +61,7 @@ There are no hard-coded legal limits. The only working-time checks are the **exa
 
 ## Permissions (Settings → Permissions)
 
-Which role can do what is stored as data, not code. HR can see the matrix. The defaults are listed in docs/ARCHITECTURE.md and the assumptions A6 to A8.
+Which role can do what is stored as data, not code. HR can see the matrix. The defaults are listed in docs/ARCHITECTURE.md and the assumptions A6 to A8. The stage 2 permissions (personal details, editing, managing records, documents, holiday, sign-ins) are listed in [EMPLOYEE-RECORDS.md](EMPLOYEE-RECORDS.md#permissions-added).
 
 ## Bank holidays (Settings → Bank holidays)
 

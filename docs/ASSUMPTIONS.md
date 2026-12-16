@@ -38,6 +38,23 @@ These are reversible choices made to build and test the prototype. None is an As
 | A22 | Duty tags on shifts (e.g. "Medication administration" on Senior shifts) are examples for testing duty restrictions. | `defaultDuties` in `server/src/rota/service.ts` |
 | A23 | Copying a week copies people only if they pass every check with no warnings; otherwise the position is copied as vacant and listed. | Design |
 | A24 | Maintenance staff work fixed patterns (not the rota) and are authorised at all homes; call-outs record who authorised them and go to payroll review. | Data |
-| A25 | One shared test password for fictional accounts, shown on the sign-in page in the test environment only. Real deployment needs individual credentials and SSO or MFA. | Test only |
-| A26 | Notifications are in-app only (Staff App inbox and the website bell). | Production step |
+| A25 | The seeded fictional accounts share one test password, shown on the sign-in page in the test environment only. New people added in stage 2 set their own password. Real deployment needs SSO or MFA. | Test only |
+| A26 | Notifications are in-app only (Staff App inbox and the website bell). See B10. | Production step |
 | A27 | Actual times are entered by managers for testing; there is no clocking-in. | Production step |
+
+## Stage 2 assumptions (Employee Records and Staff App)
+
+Owner decisions for this stage are listed in [EMPLOYEE-RECORDS.md](EMPLOYEE-RECORDS.md#owner-decisions-this-stage-needs).
+
+| Ref | Assumption | Where to change it |
+|---|---|---|
+| B1 | Employment status is Active, Temporarily not working, or Left. A future leaving date keeps the person active until then. | Design |
+| B2 | Default permission grants as listed in EMPLOYEE-RECORDS.md (HR manages records, sign-ins and documents; Home Managers edit contact details and availability at their base home; Deputies view). | Settings → Permissions |
+| B3 | Staff sign-ins are set up with a one-time code from HR (valid 7 days, cancelled after 5 wrong tries); people choose their own password (at least 10 characters). | `server/src/people/accounts.ts` |
+| B4 | Documents are stored in the database, PDF, PNG or JPEG only, up to 5 MB (example setting). No retention period is applied. | Settings → Largest document upload |
+| B5 | No holiday entitlement is assumed; leave year start 1 January is an example. | Settings → Leave year starts; profile → Holiday |
+| B6 | Approved holiday, not-working status, dates before starting and after leaving block allocation; availability is a warning only. | `server/src/rota/checks.ts` |
+| B7 | Change history records which fields changed, never the personal values themselves. | Design |
+| B8 | Sickness reported in the Staff App needs no health detail; a manager records it as an absence. | Design |
+| B9 | The test environment only accepts example emails, Ofcom drama numbers and ZZ99 postcodes. | `server/src/people/fictional.ts` (remove for production) |
+| B10 | Notifications are in-app; push, email and SMS adapters can be added later without changing the rest. | Settings → Notification channels |

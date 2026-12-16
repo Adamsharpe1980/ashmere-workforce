@@ -34,7 +34,7 @@ PostgreSQL 18 (embedded in .data/postgres, or any server via DATABASE_URL)
 
 ## Database
 
-36 tables, created by `db/migrations/001_init.sql` (applied automatically on start; migrations are tracked in `schema_migration`).
+45 tables, created by `db/migrations/001_init.sql` (stage 1) and `002_employee_records.sql` (stage 2), applied automatically on start; migrations are tracked in `schema_migration`.
 
 | Area | Tables |
 |---|---|
@@ -45,7 +45,8 @@ PostgreSQL 18 (embedded in .data/postgres, or any server via DATABASE_URL)
 | Rota | `shift`, `shift_override`, `publication`, `staffing_variation` |
 | Absence and cover | `absence`, `absence_confidential`, `cover_request`, `cover_target`, `cover_response`, `help_request`, `swap_request` |
 | Hours | `call_out`, `actual_time` |
-| Messaging and history | `notification`, `audit_event` |
+| Employee records (stage 2) | `emergency_contact`, `employment_history`, `availability`, `leave_entitlement`, `leave_request`, `sickness_report`, `document_category`, `employee_document` |
+| Messaging and history | `notification`, `notification_delivery`, `audit_event` |
 
 ## Security in the prototype
 
@@ -63,4 +64,6 @@ PostgreSQL 18 (embedded in .data/postgres, or any server via DATABASE_URL)
 
 Management Website: Dashboard · Weekly rota (visual grid with drag-and-drop, coverage row, vacancies row, add/edit/remove, copy previous week, positions from usual pattern, publish) · Four-week plan · Published versions (snapshot comparison) · Record sickness · Vacancies & cover · Swap requests · Employees and employee record (homes, roles, restrictions) · Maintenance call-outs · Hours & pay periods (planned v actual) · Audit history · Settings & permissions · User accounts · Notifications.
 
-Staff App: Home (next shift, alerts) · My rota (published shifts only; request a swap; "I can't work this") · Extra shifts (volunteer or decline) · Swaps (accept, decline, withdraw) · Inbox.
+Staff App: Home (next shift, alerts) · My rota (published shifts only; request a swap; "I can't work this") · Extra shifts (volunteer or decline) · Swaps (accept, decline, withdraw) · Inbox · Me (My details, My job, Availability, Holiday, Report sickness, Documents, Change password). Set up your sign-in (`/activate`).
+
+Stage 2 Management Website screens: Employees directory and profile tabs, Add employee, Holiday requests, sickness reported in the Staff App. Server code for stage 2 is in `server/src/people/` and `server/src/routes/people.ts`; see [EMPLOYEE-RECORDS.md](EMPLOYEE-RECORDS.md).

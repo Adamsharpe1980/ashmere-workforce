@@ -1,6 +1,9 @@
-# Ashmere Workforce: rota prototype
+# Ashmere Workforce: prototype
 
-A working prototype of the Ashmere Workforce rota: the **Management Website** rota module and the **Staff App** functions needed to test it, for Sutton Lodge, Sutton Court and Sutton Manor.
+A working prototype of Ashmere Workforce for Sutton Lodge, Sutton Court and Sutton Manor:
+
+- **Stage 1, Rota** (completed baseline): the Management Website rota module and the Staff App rota functions.
+- **Stage 2, Employee Records and Staff App**: one central record per person, employee directory and profiles, status and employment history, documents, holiday and sickness-report structures, individual Staff App sign-in, and My details, Availability, Holiday, Sickness and Documents in the Staff App. See [docs/EMPLOYEE-RECORDS.md](docs/EMPLOYEE-RECORDS.md).
 
 > **Test environment. Fictional people and data only.** Do not enter real employee information. Do not deploy to production. Do not connect to payroll. The server refuses to start if `AW_ENV=production`.
 
@@ -35,8 +38,9 @@ npm start          # http://localhost:4300   Staff App: http://localhost:4300/st
 | Who | Sign in as (see the list on the sign-in page) | Try |
 |---|---|---|
 | Home Manager, Sutton Court | Lydia Fairbrother | Dashboard → **Someone has called in sick** → find cover → send to suitable staff |
-| A care assistant | any "Staff member" | Staff App on a phone-sized window: My rota, Extra shifts, Swaps, Inbox |
-| HR | Riley Pemberton | Staff → restrictions and cross-home authorisation; Settings → permissions |
+| A care assistant | any "Staff member" | Staff App on a phone-sized window: My rota, Extra shifts, Swaps, Inbox, and **Me** (details, availability, holiday, report sickness, documents) |
+| HR | Riley Pemberton | Employees → **+ Add employee** → profile tabs; Sign-in & access → **Create sign-in** (gives a setup code); Settings → permissions |
+| A new starter | the code from HR | Open `/activate`, enter the work email and setup code, choose a password, then sign in to the Staff App |
 | Finance | Jo Whitlock | Hours & pay periods → approve planned v actual differences; call-out payroll review |
 | Technical administrator | Casey Holt | User accounts only |
 
@@ -46,6 +50,7 @@ The Staff App is at `/staff`. Managers who are also employees can open it from t
 
 - [docs/WINDOWS.md](docs/WINDOWS.md): install, launch, reset, update and test on Windows, step by step
 - [docs/CONFIGURABLE-SETTINGS.md](docs/CONFIGURABLE-SETTINGS.md): every configurable and example setting (breaks, staffing levels, working-time warnings)
+- [docs/EMPLOYEE-RECORDS.md](docs/EMPLOYEE-RECORDS.md): stage 2: what is built, permissions, rota links, notifications, database changes and owner decisions
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it is built, database and modules
 - [docs/TESTING.md](docs/TESTING.md): automated, integration and end-to-end tests; the 22 scenarios
 - [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): prototype assumptions and example values awaiting confirmation
