@@ -23,10 +23,19 @@ export function Layout() {
   const { me, can, refreshMe } = useApp();
   const nav = useNavigate();
   const [counts, setCounts] = useState<{ swaps: number; cover: number; help: number; leave: number; sick: number }>({ swaps: 0, cover: 0, help: 0, leave: 0, sick: 0 });
+  const [hrCounts, setHrCounts] = useState({ rtw: 0, att: 0, verify: 0 });
+  useEffect(() => {
+    const load = () => Promise.all([
+      can('training.verify') ? api<any[]>('/training/verification') : Promise.resolve([]),
+    ]).then(([v]) => setHrCounts((c) => ({ ...c, verify: v.length }))).catch(() => {});
+    load();
+    const t = setInterval(load, 60000);
+    return () => clearInterval(t);
+  }, [can]);
   useEffect(() => {
     if (!can('rota.view')) return;
     const load = () => Promise.all([api<any[]>('/swaps?status=awaiting_manager'), api<any[]>('/cover-requests?status=open'), api<any[]>('/help-requests'),
-      can('leave.approve') ? api<any[]>('/leave?status=requested') : Promise.resolve([]), can('absence.record') ? api<any[]>('/sickness-reports') : Promise.resolve([])])
+      can('leave.approve') ? api<any[]>('/leave?status=waiting') : Promise.resolve([]), can('absence.record') ? api<any[]>('/sickness-reports') : Promise.resolve([])])
       .then(([s, c, h, l, r]) => setCounts({ swaps: s.length, cover: c.filter((x) => x.responses.some((r: any) => r.response === 'volunteered')).length, help: h.filter((x) => x.status === 'open').length,
         leave: l.length, sick: r.filter((x) => x.status === 'reported').length }))
       .catch(() => {});
@@ -64,7 +73,14 @@ export function Layout() {
               {can('absence.record') && <NavLink to="/sickness"><span className="ico">✚</span>Record sickness{counts.sick > 0 && <span className="count">{counts.sick}</span>}</NavLink>}
               <NavLink to="/cover"><span className="ico">⚑</span>Vacancies &amp; cover{counts.cover + counts.help > 0 && <span className="count">{counts.cover + counts.help}</span>}</NavLink>
               <NavLink to="/swaps"><span className="ico">⇄</span>Swap requests{counts.swaps > 0 && <span className="count">{counts.swaps}</span>}</NavLink>
-              {can('leave.approve') && <NavLink to="/holiday"><span className="ico">☀</span>Holiday requests{counts.leave > 0 && <span className="count">{counts.leave}</span>}</NavLink>}
+            </div>
+          )}
+          {(can('leave.approve') || can('leave.view') || can('absence.view') || can('attendance.view') || can('training.view')) && (
+            <div className="nav-group"><div className="nav-label">HR</div>
+              {(can('leave.approve') || can('leave.view')) && <NavLink to="/holiday"><span className="ico">☀</span>Holiday{counts.leave > 0 && <span className="count">{counts.leave}</span>}</NavLink>}
+              {can('absence.view') && <NavLink to="/absence"><span className="ico">✚</span>Absence{hrCounts.rtw > 0 && <span className="count">{hrCounts.rtw}</span>}</NavLink>}
+              {can('attendance.view') && <NavLink to="/attendance"><span className="ico">◷</span>Attendance{hrCounts.att > 0 && <span className="count">{hrCounts.att}</span>}</NavLink>}
+              {can('training.view') && <NavLink to="/training"><span className="ico">✓</span>Training{hrCounts.verify > 0 && <span className="count">{hrCounts.verify}</span>}</NavLink>}
             </div>
           )}
           {(can('callout.manage') || can('payroll.view') || can('employee.view')) && (

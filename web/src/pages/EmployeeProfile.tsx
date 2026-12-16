@@ -6,26 +6,28 @@ import { fmtDate, fmtDateTime, hm } from '../format';
 import { Empty, ErrorBox, Loading, Modal, useLoad } from '../components/ui';
 import { GrantModal, KINDS, RestrictionModal, WEEKDAYS, WithdrawModal } from './EmployeeModals';
 import { STATUS, StatusPill } from './Employees';
+import { AbsenceTable, RecordAbsenceModal } from './hr/Absence';
+import { EmployeeTrainingTab } from './hr/Training';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const ACCESS: Record<string, string> = { employee: 'Employee, managers and HR', managers: 'Managers and HR', hr: 'HR only' };
 const HISTORY_TYPE: Record<string, string> = { started: 'Started', job: 'Job role', base_home: 'Base home', hours: 'Hours', contract: 'Contract', status: 'Status', left: 'Leaving', returned: 'Returned' };
-const LEAVE_STATUS: Record<string, [string, string]> = { requested: ['Waiting for a decision', 'warn'], approved: ['Approved', 'ok'], declined: ['Declined', 'bad'], cancelled: ['Cancelled', ''] };
+export const LEAVE_STATUS: Record<string, [string, string]> = { requested: ['Waiting for a decision', 'warn'], approved: ['Approved', 'ok'], declined: ['Declined', 'bad'], cancelled: ['Cancelled', ''], cancellation_requested: ['Approved: cancellation asked', 'info'] };
 
-const TABS: [string, string][] = [['overview', 'Overview'], ['personal', 'Personal & contacts'], ['availability', 'Availability & pattern'], ['holiday', 'Holiday'], ['documents', 'Documents'], ['access', 'Sign-in & access'], ['history', 'History']];
+const TABS: [string, string][] = [['overview', 'Overview'], ['personal', 'Personal & contacts'], ['availability', 'Availability & pattern'], ['holiday', 'Holiday'], ['absence', 'Absence'], ['training', 'Training'], ['documents', 'Documents'], ['access', 'Sign-in & access'], ['history', 'History']];
 
 export function EmployeePage() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') ?? 'overview';
-  const { meta } = useApp();
+  const { meta, can } = useApp();
   const { data, error, reload } = useLoad(() => api<any>(`/people/${id}`), [id]);
   const [dialog, setDialog] = useState<string | null>(null);
   if (error) return <><div className="small"><Link to="/employees">← Employees</Link></div><ErrorBox error={error} /></>;
   if (!data) return <Loading />;
   const e = data.employee;
   const visible = TABS.filter(([k]) => k === 'overview' || k === 'availability' || k === 'history'
-    || (k === 'personal' && data.personal) || (k === 'holiday' && data.leave) || (k === 'documents' && data.documents) || (k === 'access' && data.can.access));
+    || (k === 'personal' && data.personal) || (k === 'holiday' && data.leave) || (k === 'absence' && (can('absence.view') || can('absence.record'))) || (k === 'training' && can('training.view')) || (k === 'documents' && data.documents) || (k === 'access' && data.can.access));
   const done = () => { setDialog(null); reload(); };
   return (
     <>
@@ -42,6 +44,8 @@ export function EmployeePage() {
       {tab === 'personal' && data.personal && <Personal data={data} reload={reload} />}
       {tab === 'availability' && <AvailabilityTab data={data} reload={reload} />}
       {tab === 'holiday' && data.leave && <HolidayTab data={data} reload={reload} />}
+      {tab === 'absence' && <AbsenceTab employee={e} />}
+      {tab === 'training' && <EmployeeTrainingTab employeeId={e.id} name={e.name} />}
       {tab === 'documents' && data.documents && <DocumentsTab data={data} reload={reload} />}
       {tab === 'access' && data.can.access && <AccessTab data={data} reload={reload} />}
       {tab === 'history' && <HistoryTab data={data} />}
@@ -649,3 +653,19 @@ function HistoryTab({ data }: { data: any }) {
 }
 
 export { WEEKDAYS };
+
+function AbsenceTab({ employee }: { employee: any }) {
+  const { can } = useApp();
+  const list = useLoad(() => api<any[]>(`/absence-records?employee=${employee.id}`), [employee.id]);
+  const types = useLoad(() => api<any[]>('/absence-types'), []);
+  const [adding, setAdding] = useState(false);
+  return (
+    <div className="card">
+      <div className="row" style={{ justifyContent: 'space-between' }}><h2>Absence history</h2>{can('absence.record') && <button className="btn small primary" onClick={() => setAdding(true)}>Record an absence</button>}</div>
+      <ErrorBox error={list.error} />
+      {!list.data ? <Loading /> : list.data.length === 0 ? <Empty>No absence recorded.</Empty> : <AbsenceTable rows={list.data} />}
+      <p className="tiny muted">Reasons and medical documents are on each absence record and are shown to HR only.</p>
+      {adding && <RecordAbsenceModal types={types.data ?? []} employee={{ id: employee.id, name: employee.name }} onClose={() => setAdding(false)} onDone={() => { setAdding(false); list.reload(); }} />}
+    </div>
+  );
+}

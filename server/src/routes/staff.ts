@@ -125,7 +125,10 @@ export async function staffRoutes(app: FastifyInstance) {
 
   app.get('/sickness', async (req) => {
     const u = staffOf(req);
-    return q(db(), `SELECT id, first_day, expected_return, message, status, created_at, handled_at, handled_note FROM sickness_report WHERE employee_id=$1 ORDER BY created_at DESC LIMIT 10`, [u.employeeId]);
+    return q(db(), `SELECT r.id, r.first_day, r.expected_return, r.message, r.status, r.created_at, r.handled_at, r.handled_note, r.absence_id,
+        a.status AS absence_status, a.end_date AS absence_end, a.expected_return_date,
+        (r.status = 'reported' OR (r.status = 'recorded' AND a.status = 'open' AND a.source = 'staff_app' AND a.updated_at = a.created_at)) AS can_withdraw
+      FROM sickness_report r LEFT JOIN absence a ON a.id=r.absence_id WHERE r.employee_id=$1 ORDER BY r.created_at DESC LIMIT 10`, [u.employeeId]);
   });
   app.post('/sickness', async (req) => {
     const u = staffOf(req);

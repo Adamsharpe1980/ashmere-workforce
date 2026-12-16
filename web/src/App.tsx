@@ -20,6 +20,9 @@ import { SettingsPage } from './pages/Settings';
 import { UsersPage } from './pages/Users';
 import { NotificationsPage } from './pages/Notifications';
 import { StaffApp } from './staff/StaffApp';
+import { AttendancePage } from './pages/hr/Attendance';
+import { AbsenceDetailPage, AbsencePage } from './pages/hr/Absence';
+import { TrainingPage } from './pages/hr/Training';
 import { Loading } from './components/ui';
 
 export function App() {
@@ -35,7 +38,7 @@ export function App() {
     <Routes>
       <Route path="/login" element={<Navigate to="/" replace />} />
       <Route element={<Layout />}>
-        <Route path="/" element={can('rota.view') ? <Dashboard /> : <Navigate to="/users" replace />} />
+        <Route path="/" element={can('rota.view') ? <Dashboard /> : can('training.view') ? <Navigate to="/training" replace /> : can('employee.view') ? <Navigate to="/employees" replace /> : <Navigate to="/users" replace />} />
         <Route path="/rota" element={<RotaPage />} />
         <Route path="/four-weeks" element={<FourWeek />} />
         <Route path="/sickness" element={<SicknessPage />} />
@@ -46,6 +49,10 @@ export function App() {
         <Route path="/employees" element={<EmployeesPage />} />
         <Route path="/employees/:id" element={<EmployeePage />} />
         <Route path="/holiday" element={<HolidayPage />} />
+        <Route path="/attendance" element={<AttendancePage />} />
+        <Route path="/absence" element={<AbsencePage />} />
+        <Route path="/absence/:id" element={<AbsenceDetailPage />} />
+        <Route path="/training" element={<TrainingPage />} />
         <Route path="/publications" element={<PublicationsPage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="/settings" element={<SettingsPage />} />

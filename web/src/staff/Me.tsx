@@ -5,10 +5,11 @@ import { useApp } from '../app-context';
 import { fmtDate, fmtDateTime, hm } from '../format';
 import { Empty, ErrorBox, Loading, Modal, useLoad } from '../components/ui';
 import { AV_LABEL, AvailabilityForm, ContactForm, EmergencyForm, LeaveBalance } from '../pages/EmployeeProfile';
+import { MyAbsences } from './Hr';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const LEAVE_STATUS: Record<string, [string, string]> = { requested: ['Waiting for your manager', 'warn'], approved: ['Approved', 'ok'], declined: ['Declined', 'bad'], cancelled: ['Cancelled', ''] };
-const SICK_STATUS: Record<string, [string, string]> = { reported: ['Manager told, waiting for them to confirm', 'warn'], recorded: ['Recorded by your manager', 'ok'], closed: ['Closed by your manager', ''], withdrawn: ['You withdrew it', ''] };
+const LEAVE_STATUS: Record<string, [string, string]> = { requested: ['Waiting for your manager', 'warn'], approved: ['Approved', 'ok'], declined: ['Declined', 'bad'], cancelled: ['Cancelled', ''], cancellation_requested: ['Cancellation asked', 'info'] };
+const SICK_STATUS: Record<string, [string, string]> = { reported: ['Manager told, waiting for them to confirm', 'warn'], recorded: ['Recorded, your manager has been told', 'ok'], closed: ['Closed by your manager', ''], withdrawn: ['You withdrew it', ''] };
 
 function Back() { return <Link to="/staff/me" className="small">← Me</Link>; }
 
@@ -19,8 +20,10 @@ export function MeHome() {
     ['/staff/me/details', '☺', 'My details', 'Contact details, address and emergency contacts'],
     ['/staff/me/job', '▤', 'My job', 'Role, homes, contracted hours and working pattern'],
     ['/staff/me/availability', '◷', 'Availability', 'Days and times you can work'],
-    ['/staff/me/holiday', '☀', 'Holiday', 'Balance and requests'],
-    ['/staff/me/sickness', '✚', 'Report sickness', 'Tell your manager you are not well'],
+    ['/staff/clock', '◷', 'Clock in & out', 'Clock times, history and corrections'],
+    ['/staff/me/holiday', '☀', 'Holiday', 'Balance, requests and history'],
+    ['/staff/me/sickness', '✚', 'Sickness and absence', 'Report sickness, send a fit note, see your history'],
+    ['/staff/me/training', '✓', 'My training', 'What your role needs and certificates'],
     ['/staff/me/documents', '⎘', 'Documents', 'Your contract, letters and certificates'],
     ['/staff/me/password', '⚿', 'Change password', 'Sign out on other devices too'],
   ];
@@ -39,7 +42,6 @@ export function MeHome() {
       <h3 style={{ margin: '14px 0 8px' }}>Coming later</h3>
       <div className="scard me-menu" style={{ padding: 0 }}>
         <div className="soon"><span className="ico">£</span><span className="grow"><strong>Payslips</strong><div className="tiny">Not built yet: waits for the payroll decision</div></span><span className="pill">Not started</span></div>
-        <div className="soon"><span className="ico">✓</span><span className="grow"><strong>Training records</strong><div className="tiny">Not built yet: a later HR module</div></span><span className="pill">Not started</span></div>
       </div>
     </>
   );
@@ -129,10 +131,14 @@ export function MyHoliday() {
   const { toast, meta } = useApp();
   const { data, error, reload } = useLoad(() => api<any>('/me/leave'), []);
   const [asking, setAsking] = useState(false);
+  const [askCancel, setAskCancel] = useState<any>(null);
   const [err, setErr] = useState<unknown>(null);
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Loading />;
   const cancel = async (id: number) => { setErr(null); try { await post(`/me/leave/${id}/cancel`); toast('Request cancelled.', 'ok'); reload(); } catch (e) { setErr(e); } };
+  const today = meta?.today ?? '';
+  const current = data.requests.filter((r: any) => r.end_date >= today && r.status !== 'cancelled' && r.status !== 'declined');
+  const history = data.requests.filter((r: any) => !current.includes(r));
   return (
     <>
       <Back /><h2 style={{ margin: '6px 0 8px' }}>Holiday</h2>
@@ -143,16 +149,43 @@ export function MyHoliday() {
       </div>
       <button className="btn primary sbig" onClick={() => setAsking(true)} style={{ marginBottom: 10 }}>Request holiday</button>
       <ErrorBox error={err} />
-      {data.requests.length === 0 ? <Empty>No holiday requests yet.</Empty> : data.requests.map((r: any) => (
+      <h3 style={{ margin: '14px 0 8px' }}>Booked and waiting</h3>
+      {current.length === 0 ? <Empty>No holiday booked or waiting.</Empty> : current.map((r: any) => (
         <div key={r.id} className="scard" data-testid="leave-request">
           <div className="row" style={{ justifyContent: 'space-between' }}><strong>{fmtDate(r.start_date)}{r.end_date !== r.start_date ? ` – ${fmtDate(r.end_date)}` : ''}</strong><span className={`pill ${LEAVE_STATUS[r.status][1]}`}>{LEAVE_STATUS[r.status][0]}</span></div>
           <div className="small">{hm(r.minutes)}{r.note ? ` · “${r.note}”` : ''}</div>
           {r.decision_note && <div className="small">Manager: “{r.decision_note}”</div>}
-          {(r.status === 'requested' || (r.status === 'approved' && r.start_date > (meta?.today ?? ''))) && <button className="btn small" style={{ marginTop: 6 }} onClick={() => cancel(r.id)}>Cancel request</button>}
+          {r.cancel_decision_note && <div className="small">Cancellation: “{r.cancel_decision_note}”</div>}
+          {r.status === 'requested' && <button className="btn small" style={{ marginTop: 6 }} onClick={() => cancel(r.id)}>Cancel request</button>}
+          {r.status === 'approved' && r.start_date > today && <button className="btn small" style={{ marginTop: 6 }} onClick={() => setAskCancel(r)}>Ask to cancel this holiday</button>}
+          {r.status === 'cancellation_requested' && <div className="tiny muted">You asked to cancel this. It stays booked until your manager agrees.</div>}
         </div>
       ))}
+      {history.length > 0 && <>
+        <h3 style={{ margin: '14px 0 8px' }}>History</h3>
+        {history.map((r: any) => (
+          <div key={r.id} className="scard" data-testid="leave-history" style={{ opacity: .85 }}>
+            <div className="row" style={{ justifyContent: 'space-between' }}><span>{fmtDate(r.start_date)}{r.end_date !== r.start_date ? ` – ${fmtDate(r.end_date)}` : ''} · {hm(r.minutes)}</span><span className={`pill ${LEAVE_STATUS[r.status][1]}`}>{r.status === 'approved' ? 'Taken' : LEAVE_STATUS[r.status][0]}</span></div>
+            {r.decision_note && <div className="tiny muted">Manager: “{r.decision_note}”</div>}
+          </div>
+        ))}
+      </>}
+      {askCancel && <AskCancel r={askCancel} onClose={() => setAskCancel(null)} onDone={() => { setAskCancel(null); toast('Sent to your manager. The holiday stays booked until they agree.', 'ok'); reload(); }} />}
       {asking && <AskHoliday onClose={() => setAsking(false)} onDone={() => { setAsking(false); toast('Request sent to your manager.', 'ok'); reload(); }} />}
     </>
+  );
+}
+
+function AskCancel({ r, onClose, onDone }: { r: any; onClose: () => void; onDone: () => void }) {
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState<unknown>(null);
+  return (
+    <Modal title="Ask to cancel holiday" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Back</button><button className="btn primary" disabled={reason.trim().length < 3} onClick={async () => { try { await post(`/me/leave/${r.id}/cancellation`, { reason }); onDone(); } catch (e) { setErr(e); } }}>Send to my manager</button></>}>
+      <ErrorBox error={err} />
+      <p>{fmtDate(r.start_date)}{r.end_date !== r.start_date ? ` to ${fmtDate(r.end_date)}` : ''}, {hm(r.minutes)}.</p>
+      <label className="field">Why do you want to cancel it?<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      <p className="tiny muted">Your manager decides. Shifts are not put back on your rota automatically.</p>
+    </Modal>
   );
 }
 
@@ -181,7 +214,7 @@ export function MySickness() {
   const [f, setF] = useState({ firstDay: meta?.today ?? '', expectedReturn: '', message: '' });
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const open = (data ?? []).find((r) => r.status === 'reported');
+  const open = (data ?? []).find((r) => r.can_withdraw);
   const send = async () => {
     setBusy(true); setErr(null);
     try { const r = await post<any>('/me/sickness', { firstDay: f.firstDay, expectedReturn: f.expectedReturn || null, message: f.message || undefined }); toast(`Your manager has been told.${r.shiftsAffected ? ` ${r.shiftsAffected} shift(s) affected.` : ''}`, 'ok'); reload(); } catch (e) { setErr(e); } finally { setBusy(false); }
@@ -189,18 +222,18 @@ export function MySickness() {
   const withdraw = async (id: number) => { try { await post(`/me/sickness/${id}/withdraw`); toast('Report withdrawn.', 'ok'); reload(); } catch (e) { setErr(e); } };
   return (
     <>
-      <Back /><h2 style={{ margin: '6px 0 8px' }}>Report sickness</h2>
+      <Back /><h2 style={{ margin: '6px 0 8px' }}>Sickness and absence</h2>
       <div className="alert warn small">If you are due on shift soon, please also phone the home so they know straight away.</div>
       <ErrorBox error={err || error} />
       {open ? (
-        <div className="scard"><strong>You reported sickness from {fmtDate(open.first_day)}.</strong><div className="small">Your manager has been told and will confirm it.</div>
+        <div className="scard"><strong>You reported sickness from {fmtDate(open.first_day)}.</strong><div className="small">It has been recorded and your manager has been told. Shifts on those days have been taken off your rota so cover can be found.{open.expected_return_date ? ` Expected back ${fmtDate(open.expected_return_date)}.` : ''}</div>
           <button className="btn small" style={{ marginTop: 8 }} onClick={() => withdraw(open.id)}>I'm better: withdraw this report</button></div>
       ) : (
         <div className="scard">
           <div className="form-grid">
             <label className="field">First day off<input type="date" value={f.firstDay} onChange={(e) => setF({ ...f, firstDay: e.target.value })} /></label>
             <label className="field">Expect to be back (optional)<input type="date" value={f.expectedReturn} onChange={(e) => setF({ ...f, expectedReturn: e.target.value })} /></label>
-            <label className="field">Message for your manager (optional)<span className="hint">Keep health details brief. Your manager will see this.</span><input value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} maxLength={300} /></label>
+            <label className="field">Message for your manager (optional)<span className="hint">Keep health details brief. Your manager will see this. You can send a fit note to HR below.</span><input value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} maxLength={300} /></label>
           </div>
           <button className="btn urgent sbig" style={{ marginTop: 10 }} disabled={busy} onClick={send}>Tell my manager</button>
         </div>
@@ -210,6 +243,7 @@ export function MySickness() {
         <div key={r.id} className="scard"><div className="row" style={{ justifyContent: 'space-between' }}><strong>From {fmtDate(r.first_day)}</strong><span className={`pill ${SICK_STATUS[r.status][1]}`}>{SICK_STATUS[r.status][0]}</span></div>
           <div className="tiny muted">Sent {fmtDateTime(r.created_at)}{r.handled_note ? ` · ${r.handled_note}` : ''}</div></div>
       ))}
+      <MyAbsences refresh={(data ?? []).length * 10 + (data ?? []).filter((r: any) => r.can_withdraw).length} />
     </>
   );
 }

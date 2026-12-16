@@ -51,7 +51,7 @@ export function evaluateAttendance(r: { clockInAt: Date; clockOutAt: Date | null
   return { exceptions, minutesLate, minutesEarly, worked, extra };
 }
 
-async function recompute(c: pg.PoolClient, id: number) {
+export async function recomputeAttendance(c: pg.PoolClient, id: number) {
   const r = (await one(c, `SELECT * FROM attendance_record WHERE id=$1`, [id]))!;
   const settings = await loadSettings(c);
   const ev = evaluateAttendance({ clockInAt: r.clock_in_at, clockOutAt: r.clock_out_at, plannedStartAt: r.planned_start_at, plannedEndAt: r.planned_end_at,
@@ -66,7 +66,7 @@ async function recompute(c: pg.PoolClient, id: number) {
         WHERE employee_id=$1 AND deleted_at IS NULL AND status='published' AND shift_date BETWEEN $2 AND $3`, [r.employee_id, mon, addDays(mon, 6)]);
     label = wk!.m + ev.extra > settings.overtimeThresholdHours * 60 ? 'overtime' : 'additional';
   }
-  const status = r.status === 'approved' || r.status === 'queried' ? r.status : !r.clock_out_at ? 'open' : exceptions.length ? 'needs_review' : 'complete';
+  const status = r.status === 'approved' || r.status === 'queried' ? r.status : !r.clock_out_at ? (r.left_open_at ? 'needs_review' : 'open') : exceptions.length ? 'needs_review' : 'complete';
   await c.query(`UPDATE attendance_record SET exceptions=$2, minutes_late=$3, minutes_early_leave=$4, worked_minutes=$5, extra_minutes=$6, extra_label=$7, status=$8 WHERE id=$1`,
     [id, exceptions, ev.minutesLate, ev.minutesEarly, ev.worked, ev.extra, label, status]);
   return { ...ev, exceptions, label, status };
@@ -85,7 +85,7 @@ async function clockableShift(db: Db, employeeId: number, settings: Settings) {
 
 export async function myAttendance(db: Db, employeeId: number) {
   const settings = await loadSettings(db);
-  const open = await one(db, `SELECT a.*, l.name AS location_name FROM attendance_record a JOIN location l ON l.id=a.location_id WHERE a.employee_id=$1 AND a.clock_out_at IS NULL`, [employeeId]);
+  const open = await one(db, `SELECT a.*, l.name AS location_name FROM attendance_record a JOIN location l ON l.id=a.location_id WHERE a.employee_id=$1 AND a.clock_out_at IS NULL AND a.left_open_at IS NULL`, [employeeId]);
   const next = open ? null : await clockableShift(db, employeeId, settings);
   const upcoming = open || next ? null : await one(db, `SELECT s.id, s.shift_date, s.start_time, s.end_time, s.start_at, l.name AS location_name FROM shift s JOIN location l ON l.id=s.location_id
       WHERE s.employee_id=$1 AND s.deleted_at IS NULL AND s.status='published' AND s.start_at > $2 ORDER BY s.start_at LIMIT 1`, [employeeId, now()]);
@@ -106,31 +106,40 @@ export async function myAttendance(db: Db, employeeId: number) {
 export async function clockIn(c: pg.PoolClient, u: CurrentUser & { employeeId: number }, input: { note?: string }) {
   const ref = await loadEmployeeRef(c, u.employeeId);
   if (ref.status !== 'active') throw new HttpError(409, 'Your record is not active, so you cannot clock in.');
-  if (await one(c, `SELECT 1 FROM attendance_record WHERE employee_id=$1 AND clock_out_at IS NULL`, [u.employeeId])) throw new HttpError(409, 'You are already clocked in.');
   const settings = await loadSettings(c);
+  const stillOpen = await one(c, `SELECT id, work_date, planned_end_at, clock_in_at FROM attendance_record WHERE employee_id=$1 AND clock_out_at IS NULL AND left_open_at IS NULL FOR UPDATE`, [u.employeeId]);
+  let setAside: { id: number; workDate: string } | null = null;
+  if (stillOpen) {
+    // A forgotten clock-out from an earlier shift is set aside (still flagged for review); a current one blocks a second clock-in
+    const staleAfter = stillOpen.planned_end_at ? new Date(stillOpen.planned_end_at).getTime() + settings.missingClockOutAfterMinutes * 60000
+      : new Date(stillOpen.clock_in_at).getTime() + NO_SHIFT_ALERT_HOURS * 3600000;
+    if (now().getTime() < staleAfter) throw new HttpError(409, 'You are already clocked in.');
+    await c.query(`UPDATE attendance_record SET left_open_at=now(), exceptions=array(SELECT DISTINCT unnest(exceptions || '{missing_clock_out}'::text[])), status='needs_review' WHERE id=$1`, [stillOpen.id]);
+    setAside = { id: stillOpen.id, workDate: stillOpen.work_date };
+  }
   const s = await clockableShift(c, u.employeeId, settings);
   const t = now();
   if (!s && !input.note?.trim()) throw new HttpError(400, `You have no published shift starting in the next ${settings.clockInWindowMinutes} minutes. To clock in anyway, say why (your manager will review it).`);
   const r = await one(c, `INSERT INTO attendance_record (employee_id, shift_id, location_id, work_date, clock_in_at, clock_in_by, source, planned_start_at, planned_end_at, planned_paid_minutes, unpaid_break_minutes, note)
       VALUES ($1,$2,$3,$4,$5,$6,'staff_app',$7,$8,$9,$10,$11) RETURNING id`,
     [u.employeeId, s?.id ?? null, s?.location_id ?? ref.baseLocationId, s?.shift_date ?? londonDate(t), t, u.id, s?.start_at ?? null, s?.end_at ?? null, s?.paid ?? null, s?.unpaid_break_minutes ?? 0, input.note?.trim() ?? '']);
-  const ev = await recompute(c, r!.id);
+  const ev = await recomputeAttendance(c, r!.id);
   await audit(c, u, { action: 'attendance.clock_in', entityType: 'attendance', entityId: r!.id, locationId: s?.location_id ?? ref.baseLocationId,
     summary: `${ref.name} clocked in at ${londonTime(t)}${s ? ` for ${s.start_time}–${s.end_time} at ${s.location_name}` : ' with no published shift'}${ev.minutesLate > settings.lateAfterMinutes ? ` (${ev.minutesLate} minutes late)` : ''}` });
   if (!s || ev.exceptions.includes('late')) {
     await notifyPermissionHolders(c, 'attendance.review', s?.location_id ?? ref.baseLocationId, 'attendance.exception', `${ref.name} clocked in${s ? ` ${ev.minutesLate} minutes late` : ' with no shift'}`,
       s ? `Shift ${s.start_time}–${s.end_time} at ${s.location_name}.` : `Reason given: ${input.note?.trim()}`, { attendanceId: r!.id }, { homeScopedOnly: true });
   }
-  return { id: r!.id as number, shift: s ? { id: s.id, start: s.start_time, end: s.end_time, location: s.location_name } : null, exceptions: ev.exceptions, minutesLate: ev.minutesLate };
+  return { id: r!.id as number, missingClockOut: setAside, shift: s ? { id: s.id, start: s.start_time, end: s.end_time, location: s.location_name } : null, exceptions: ev.exceptions, minutesLate: ev.minutesLate };
 }
 
 export async function clockOut(c: pg.PoolClient, u: CurrentUser & { employeeId: number }, input: { note?: string }) {
-  const r = await one(c, `SELECT * FROM attendance_record WHERE employee_id=$1 AND clock_out_at IS NULL FOR UPDATE`, [u.employeeId]);
+  const r = await one(c, `SELECT * FROM attendance_record WHERE employee_id=$1 AND clock_out_at IS NULL AND left_open_at IS NULL FOR UPDATE`, [u.employeeId]);
   if (!r) throw new HttpError(409, 'You are not clocked in.');
   const t = now();
   if (t.getTime() <= new Date(r.clock_in_at).getTime()) throw new HttpError(409, 'Clock-out must be after clock-in.');
   await c.query(`UPDATE attendance_record SET clock_out_at=$2, clock_out_by=$3, note=CASE WHEN $4 = '' THEN note ELSE trim(note || ' ' || $4) END WHERE id=$1`, [r.id, t, u.id, input.note?.trim() ?? '']);
-  const ev = await recompute(c, r.id);
+  const ev = await recomputeAttendance(c, r.id);
   const ref = await loadEmployeeRef(c, u.employeeId);
   await audit(c, u, { action: 'attendance.clock_out', entityType: 'attendance', entityId: r.id, locationId: r.location_id,
     summary: `${ref.name} clocked out at ${londonTime(t)}; worked ${ev.worked} minutes${r.planned_paid_minutes != null ? ` (planned ${r.planned_paid_minutes})` : ''}${ev.exceptions.length ? `; flagged: ${ev.exceptions.map((x) => EXCEPTION_LABEL[x]).join(', ')}` : ''}` });
@@ -205,7 +214,7 @@ export async function decideCorrection(c: pg.PoolClient, u: CurrentUser, id: num
         [x.employee_id, s.id, s.location_id, s.shift_date, x.requested_in_at, x.requested_out_at, u.id, s.start_at, s.end_at, s.paid, s.unpaid_break_minutes, `Correction: ${x.reason}`]);
       attendanceId = r!.id;
     }
-    await recompute(c, attendanceId!);
+    await recomputeAttendance(c, attendanceId!);
   }
   await c.query(`UPDATE attendance_correction SET status=$2, decided_by=$3, decided_at=now(), decision_note=$4, attendance_id=COALESCE(attendance_id, $5) WHERE id=$1`,
     [id, input.approve ? 'approved' : 'declined', u.id, input.note?.trim() || null, attendanceId]);
@@ -247,13 +256,13 @@ export async function setTimes(c: pg.PoolClient, u: CurrentUser, input: { attend
     if (!s || !s.employee_id) throw new HttpError(404, 'Shift not found or nobody is on it.');
     requirePerm(u, 'attendance.review', s.location_id);
     if (await one(c, `SELECT 1 FROM attendance_record WHERE shift_id=$1`, [s.id])) throw new HttpError(409, 'This shift already has an attendance record.');
-    if (!input.clockOut && await one(c, `SELECT 1 FROM attendance_record WHERE employee_id=$1 AND clock_out_at IS NULL`, [s.employee_id])) throw new HttpError(409, 'This person is already clocked in elsewhere.');
+    if (!input.clockOut && await one(c, `SELECT 1 FROM attendance_record WHERE employee_id=$1 AND clock_out_at IS NULL AND left_open_at IS NULL`, [s.employee_id])) throw new HttpError(409, 'This person is already clocked in elsewhere.');
     const r = await one(c, `INSERT INTO attendance_record (employee_id, shift_id, location_id, work_date, clock_in_at, clock_out_at, clock_in_by, clock_out_by, source, planned_start_at, planned_end_at, planned_paid_minutes, unpaid_break_minutes)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'manager',$9,$10,$11,$12) RETURNING id`,
       [s.employee_id, s.id, s.location_id, s.shift_date, input.clockIn, input.clockOut ?? null, u.id, input.clockOut ? u.id : null, s.start_at, s.end_at, s.paid, s.unpaid_break_minutes]);
     id = r!.id;
   }
-  const ev = await recompute(c, id);
+  const ev = await recomputeAttendance(c, id);
   const a = (await one(c, `SELECT a.location_id, a.employee_id FROM attendance_record a WHERE a.id=$1`, [id]))!;
   const ref = await loadEmployeeRef(c, a.employee_id);
   await audit(c, u, { action: 'attendance.times_set', entityType: 'attendance', entityId: id, locationId: a.location_id, summary: `Clock times recorded by a manager for ${ref.name}`,

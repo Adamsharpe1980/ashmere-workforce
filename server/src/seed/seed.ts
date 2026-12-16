@@ -13,6 +13,7 @@ import { defaultDuties } from '../rota/service.ts';
 import { BANK_HOLIDAYS, DEPARTMENTS, JOB_ROLES, LOCATIONS, NEW_PERMISSION_GRANTS, PERMISSIONS, ROLE_GROUPS, ROLES, SECTIONS, SHIFT_TYPES, TEST_PASSWORD } from './reference.ts';
 import { ensureCategoriesAndSettings, grantDefaults } from './ensure-reference.ts';
 import { seedPeople } from './people.ts';
+import { seedHr } from './hr.ts';
 
 const FIRST = ['Abigail', 'Aidan', 'Bethany', 'Callum', 'Chantelle', 'Darren', 'Eleanor', 'Ethan', 'Faye', 'Gareth', 'Gemma', 'Harriet', 'Imran', 'Isla', 'Jade',
   'Jordan', 'Kayleigh', 'Kieran', 'Lydia', 'Marcus', 'Megan', 'Nathan', 'Olivia', 'Owen', 'Priya', 'Rhys', 'Rosie', 'Ryan', 'Sasha', 'Shannon', 'Tariq', 'Tegan',
@@ -315,6 +316,8 @@ export async function seed(c: pg.PoolClient): Promise<SeedSummary> {
 
   // ---------------------------------------------------------------- employee records (stage 2): fictional personal details, holiday, documents
   await seedPeople(c, { today, hrUser, hrName: 'Riley Pemberton (HR, fictional)', managers, loc, emps });
+  // ---------------------------------------------------------------- HR programme (stage 3): training, attendance, absence and holiday examples
+  await seedHr(c, { today, hrUser, hrName: 'Riley Pemberton (HR, fictional)', managers, loc, emps, mkUser });
 
   // Use the shift id sequence so ids are not guessable from counts
   const summary = { employees: emps.length, users: (await one(c, `SELECT count(*)::int AS n FROM user_account`))!.n, shifts: shiftCount, today, monday };

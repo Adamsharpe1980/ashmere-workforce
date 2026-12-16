@@ -75,6 +75,23 @@ const newId = created.ok ? (await created.json()).id : null;
 const contact = newId && await post(`/people/${newId}/contact`, { town: 'Persistville', postcode: 'ZZ99 9ZZ' }, 'PUT');
 const emerg = newId && await post(`/people/${newId}/emergency-contacts`, { contacts: [{ name: 'Rowan Example', relationship: 'Partner', phone: '07700900999' }] }, 'PUT');
 check(Boolean(newId && contact.ok && emerg.ok), 'Created a fictional employee record with contact details and an emergency contact');
+// HR programme records for the same person: an absence with a confidential reason, a carry-over figure and a verified training record
+const today = new Date().toISOString().slice(0, 10);
+const yearStart = `${today.slice(0, 4)}-01-01`;
+const inDays = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+const abs = newId && await post('/absence-records', { employeeId: newId, kind: 'sickness', startDate: inDays(90), endDate: inDays(91), confidentialDetail: 'Persistence check reason (fictional)' });
+const absId = abs?.ok ? (await abs.json()).absenceId : null;
+const carry = newId && await post(`/people/${newId}/carry-over`, { yearStart, minutes: 450, note: 'Persistence check' }, 'PUT');
+const cat = await (await fetch(`${base}/api/training/catalogue`, { headers: { cookie } })).json();
+const tr = newId && await post('/training/records', { employeeId: newId, courseId: cat.courses[0].id, completedOn: inDays(-5), verifyNow: true, note: 'Persistence check' });
+check(Boolean(absId && carry.ok && tr.ok), 'Recorded an absence (with an HR-only reason), a holiday carry-over and a verified training record for them');
+async function hrRecordsLookRight() {
+  const a = await (await fetch(`${base}/api/absence-records/${absId}`, { headers: { cookie } })).json();
+  const t = await (await fetch(`${base}/api/people/${newId}/training`, { headers: { cookie } })).json();
+  const e = await (await fetch(`${base}/api/holiday/entitlements`, { headers: { cookie } })).json();
+  return a.confidential?.reason === 'Persistence check reason (fictional)' && t.records?.some((r) => r.status === 'verified')
+    && e.rows?.find((r) => r.id === newId)?.carry_over_minutes === 450;
+}
 async function employeeLooksRight() {
   const r = await fetch(`${base}/api/people/${newId}`, { headers: { cookie } });
   if (!r.ok) return false;
@@ -90,6 +107,7 @@ check((await settingValue(cookie)) !== undefined, 'After a restart the existing 
 const audit = await (await fetch(`${base}/api/audit?q=Persistence%20check`, { headers: { cookie } })).json();
 check(JSON.stringify(audit).includes('Persistence check'), 'After a restart the audit history still holds the change');
 check(await employeeLooksRight(), 'After a restart the new employee record, contact details, emergency contact and history are still there');
+check(await hrRecordsLookRight(), 'After a restart the absence, its confidential reason, the carry-over and the training record are still there');
 
 // Simulate the window being closed or the PC losing power: no clean shutdown.
 const exited = new Promise((r) => server.once('exit', r));
@@ -98,6 +116,7 @@ await exited;
 server = await start();
 check((await settingValue(cookie)) === changed, 'After the app is killed without shutting down, it restarts and the change is still there');
 check(await employeeLooksRight(), 'After the app is killed without shutting down, the new employee record is still there');
+check(await hrRecordsLookRight(), 'After the app is killed without shutting down, the HR records are still there');
 await stop(server);
 
 reset();

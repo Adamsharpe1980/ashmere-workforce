@@ -9,6 +9,7 @@ import { NotificationList } from '../pages/Notifications';
 import { Empty, ErrorBox, Loading, Modal, useLoad } from '../components/ui';
 import { TestBanner } from '../components/Layout';
 import { ChangePassword, MeHome, MyAvailability, MyDetails, MyDocuments, MyHoliday, MyJob, MySickness } from './Me';
+import { ClockCard, ClockPage, MyTraining } from './Hr';
 
 /** Staff App: a phone-sized app. Staff see their own published shifts only. */
 export function StaffApp() {
@@ -44,6 +45,8 @@ export function StaffApp() {
           <Route path="/staff/me/holiday" element={<MyHoliday />} />
           <Route path="/staff/me/sickness" element={<MySickness />} />
           <Route path="/staff/me/documents" element={<MyDocuments />} />
+          <Route path="/staff/me/training" element={<MyTraining />} />
+          <Route path="/staff/clock" element={<ClockPage />} />
           <Route path="/staff/me/password" element={<ChangePassword />} />
           <Route path="*" element={<Navigate to="/staff" replace />} />
         </Routes>
@@ -84,6 +87,7 @@ function Home() {
   const toAnswer = (swaps.data ?? []).filter((s) => s.status === 'awaiting_colleague' && s.colleague.id === me?.employee?.id);
   return (
     <>
+      <ClockCard />
       <div className="scard next">
         <div className="small" style={{ opacity: .85 }}>Your next shift</div>
         {shifts.data ? next ? <><h2>{fmtDate(next.date)} · {next.start}–{next.end}</h2><div>{next.shiftName} at {next.locationName} · {next.roleGroupName}</div></> : <h2>No shifts published yet</h2> : <Loading />}

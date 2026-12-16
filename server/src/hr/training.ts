@@ -299,11 +299,11 @@ export async function employeeTraining(db: Db, employeeId: number) {
   const today = londonDate(now());
   const st = await stateFor(db, [employeeId], today);
   const courses = await q(db, `SELECT c.id, c.name, c.category, c.renewal_months, c.evidence_required, c.duty_tag, c.is_example, r.level
-      FROM training_course c LEFT JOIN training_requirement r ON r.course_id=c.id AND r.job_role_id=$2 AND r.ended_at IS NULL WHERE c.active ORDER BY (r.level IS NULL), r.level, c.sort_order, c.name`, [employeeId, e.job_role_id]);
+      FROM training_course c LEFT JOIN training_requirement r ON r.course_id=c.id AND r.job_role_id=$1 AND r.ended_at IS NULL WHERE c.active ORDER BY (r.level IS NULL), r.level, c.sort_order, c.name`, [e.job_role_id]);
   const records = await q(db, `SELECT tr.id, tr.course_id, tc.name AS course, tr.completed_on, tr.expires_on, tr.provider, tr.status, tr.submitted_via, tr.submitted_at, tr.verified_by_name, tr.verified_at, tr.verification_note, tr.certificate_document_id
       FROM training_record tr JOIN training_course tc ON tc.id=tr.course_id WHERE tr.employee_id=$1 ORDER BY tr.completed_on DESC, tr.id DESC`, [employeeId]);
-  const comps = await q(db, `SELECT c.id, c.name, c.description, c.duty_tag, EXISTS (SELECT 1 FROM competency_requirement r WHERE r.competency_id=c.id AND r.job_role_id=$2 AND r.ended_at IS NULL) AS required
-      FROM competency c WHERE c.active ORDER BY c.sort_order`, [employeeId, e.job_role_id]);
+  const comps = await q(db, `SELECT c.id, c.name, c.description, c.duty_tag, EXISTS (SELECT 1 FROM competency_requirement r WHERE r.competency_id=c.id AND r.job_role_id=$1 AND r.ended_at IS NULL) AS required
+      FROM competency c WHERE c.active ORDER BY c.sort_order`, [e.job_role_id]);
   const assessments = await q(db, `SELECT a.id, a.competency_id, c.name AS competency, a.assessed_on, a.assessor_name, a.outcome, a.review_due, a.notes FROM competency_assessment a JOIN competency c ON c.id=a.competency_id
       WHERE a.employee_id=$1 ORDER BY a.assessed_on DESC, a.id DESC`, [employeeId]);
   return {

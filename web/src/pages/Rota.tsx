@@ -186,12 +186,15 @@ export function RotaPage() {
                       {days.map((d) => {
                         const k = `${e.id}|${d}`;
                         const shifts = (byEmpDay.get(k) ?? []).filter((s) => s.locationId !== home || s.section === sec);
-                        const absent = e.absences.some((a: any) => a.start <= d && a.end >= d);
+                        const absence = e.absences.find((a: any) => a.start <= d && a.end >= d);
+                        const absent = !!absence;
+                        const hol = (e.leave ?? []).find((l: any) => l.start <= d && l.end >= d);
                         return (
                           <td key={d} className={`day ${d === today ? 'today' : ''} ${absent ? 'absent' : ''} ${dropTarget === `${sec}${k}` ? 'drop' : ''}`}
                             onDragOver={canEdit ? (ev) => { ev.preventDefault(); setDropTarget(`${sec}${k}`); } : undefined} onDragLeave={() => setDropTarget(null)}
-                            onDrop={canEdit ? (ev) => onDrop(ev, e.id, e.name, d) : undefined} title={absent ? 'Off sick' : undefined}>
-                            {absent && <span className="pill bad" style={{ fontSize: '.64rem' }}>Off sick</span>}
+                            onDrop={canEdit ? (ev) => onDrop(ev, e.id, e.name, d) : undefined} title={absent ? (absence.sickness === false ? absence.type : 'Off sick') : hol ? (hol.status === 'requested' ? 'Holiday requested, not yet decided' : 'On approved holiday') : undefined}>
+                            {absent && <span className="pill bad" style={{ fontSize: '.64rem' }}>{absence.sickness === false ? 'Absent' : 'Off sick'}</span>}
+                            {!absent && hol && <span className={`pill ${hol.status === 'requested' ? 'warn' : 'teal'}`} style={{ fontSize: '.64rem' }} data-testid="holiday-pill">{hol.status === 'requested' ? 'Holiday asked' : 'Holiday'}</span>}
                             {shifts.map((s) => <ShiftChip key={s.id} s={s} elsewhere={s.locationId !== home} onOpen={s.locationId === home ? () => setOpen(s.id) : undefined} draggable={canEdit && s.locationId === home} />)}
                             {canEdit && !absent && <button className="add" onClick={() => setAdding({ date: d, employeeId: e.id, section: sec })} aria-label={`Add shift for ${e.name} on ${d}`}>+ add</button>}
                           </td>
