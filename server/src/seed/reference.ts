@@ -1,0 +1,128 @@
+/** Reference data: confirmed Ashmere structure plus prototype settings (examples clearly marked). */
+export const LOCATIONS = [
+  { code: 'LODGE', name: 'Sutton Lodge', kind: 'home', sort: 1 },
+  { code: 'COURT', name: 'Sutton Court', kind: 'home', sort: 2 },
+  { code: 'MANOR', name: 'Sutton Manor', kind: 'home', sort: 3 },
+  { code: 'HO', name: 'Head Office', kind: 'head_office', sort: 4, fireGroup: 'COURT' },
+] as const;
+
+export const SECTIONS = [
+  { code: 'CARE', name: 'Care', sort: 1 },
+  { code: 'KITCHEN', name: 'Kitchen', sort: 2 },
+  { code: 'HSK_DOM', name: 'Housekeeping & Domestic', sort: 3 },
+];
+
+export const DEPARTMENTS = [
+  { code: 'CARE', name: 'Care', section: 'CARE', sort: 1 },
+  { code: 'KITCHEN', name: 'Kitchen', section: 'KITCHEN', sort: 2 },
+  { code: 'HOUSEKEEPING', name: 'Housekeeping', section: 'HSK_DOM', sort: 3 },
+  { code: 'DOMESTIC', name: 'Domestic', section: 'HSK_DOM', sort: 4 },
+  { code: 'MAINTENANCE', name: 'Maintenance', section: null, sort: 5 },
+  { code: 'HEAD_OFFICE', name: 'Head Office', section: null, sort: 6 },
+];
+
+export const ROLE_GROUPS = [
+  { code: 'SENIOR', name: 'Senior', section: 'CARE', sort: 1 },
+  { code: 'CARE', name: 'Care', section: 'CARE', sort: 2 },
+  { code: 'CHEF', name: 'Chef', section: 'KITCHEN', sort: 3 },
+  { code: 'KITCHEN_ASSISTANT', name: 'Kitchen Assistant', section: 'KITCHEN', sort: 4 },
+  { code: 'HSK_DOM', name: 'Housekeeping/Domestic', section: 'HSK_DOM', sort: 5 },
+];
+
+export const JOB_ROLES = [
+  { code: 'MANAGER', name: 'Manager', dept: 'CARE', group: null, mgmt: true, sort: 1 },
+  { code: 'DEPUTY_MANAGER', name: 'Deputy Manager', dept: 'CARE', group: null, mgmt: true, sort: 2 },
+  { code: 'SENIOR_CARE_ASSISTANT', name: 'Senior Care Assistant', dept: 'CARE', group: 'SENIOR', mgmt: false, sort: 3 },
+  { code: 'SECOND_SENIOR', name: 'Second Senior', dept: 'CARE', group: 'SENIOR', mgmt: false, sort: 4 },
+  { code: 'CARE_ASSISTANT', name: 'Care Assistant', dept: 'CARE', group: 'CARE', mgmt: false, sort: 5 },
+  { code: 'CHEF', name: 'Chef', dept: 'KITCHEN', group: 'CHEF', mgmt: false, sort: 6 },
+  { code: 'KITCHEN_ASSISTANT', name: 'Kitchen Assistant', dept: 'KITCHEN', group: 'KITCHEN_ASSISTANT', mgmt: false, sort: 7 },
+  { code: 'HOUSEKEEPER', name: 'Housekeeper', dept: 'HOUSEKEEPING', group: 'HSK_DOM', mgmt: false, sort: 8 },
+  { code: 'DOMESTIC', name: 'Domestic', dept: 'DOMESTIC', group: 'HSK_DOM', mgmt: false, sort: 9 },
+  { code: 'MAINTENANCE', name: 'Maintenance', dept: 'MAINTENANCE', group: null, mgmt: false, sort: 10 },
+];
+
+/** Confirmed shift patterns (owner, 16 Dec 2026). Kitchen and Housekeeping/Domestic breaks are not confirmed (X5). */
+export const SHIFT_TYPES: Record<string, any[]> = {
+  COURT_MANOR: [
+    { code: 'E', name: 'Early', section: 'CARE', start: '07:00', end: '14:30', handover: 15, paidBreak: 0, unpaidBreak: 30, night: false, colour: '#1AA593', sort: 1, guide: [['SENIOR', 1, 1], ['CARE', 3, 0]] },
+    { code: 'L', name: 'Late', section: 'CARE', start: '14:30', end: '22:00', handover: 15, paidBreak: 0, unpaidBreak: 30, night: false, colour: '#1F6FB2', sort: 2, guide: [['SENIOR', 1, 1], ['CARE', 3, 0]] },
+    { code: 'N', name: 'Night', section: 'CARE', start: '22:00', end: '07:00', handover: 15, paidBreak: 30, unpaidBreak: 30, night: true, colour: '#2D3748', sort: 3, guide: [['SENIOR', 1, 1], ['CARE', 3, 0]] },
+  ],
+  LODGE: [
+    { code: 'D', name: 'Day', section: 'CARE', start: '08:00', end: '20:00', handover: 15, paidBreak: 0, unpaidBreak: 30, night: false, colour: '#1AA593', sort: 1, guide: [['SENIOR', 1, 1], ['CARE', 3, 0]] },
+    { code: 'N', name: 'Night', section: 'CARE', start: '20:00', end: '08:00', handover: 15, paidBreak: 30, unpaidBreak: 30, night: true, colour: '#2D3748', sort: 3, guide: [['SENIOR', 1, 1], ['CARE', 3, 0]] },
+  ],
+  ALL: [
+    { code: 'CH', name: 'Chef', section: 'KITCHEN', start: '06:30', end: '14:30', handover: 0, paidBreak: 0, unpaidBreak: 0, night: false, unconfirmed: true, colour: '#A15F00', sort: 10, guide: [['CHEF', 1, 0]] },
+    { code: 'KE', name: 'Kitchen early', section: 'KITCHEN', start: '06:30', end: '14:00', handover: 0, paidBreak: 0, unpaidBreak: 0, night: false, unconfirmed: true, colour: '#C47A12', sort: 11, guide: [['KITCHEN_ASSISTANT', 1, 0]] },
+    { code: 'KL', name: 'Kitchen late', section: 'KITCHEN', start: '11:00', end: '18:00', handover: 0, paidBreak: 0, unpaidBreak: 0, night: false, unconfirmed: true, colour: '#8A5A00', sort: 12, guide: [['KITCHEN_ASSISTANT', 1, 0]] },
+    { code: 'HD', name: 'Housekeeping day', section: 'HSK_DOM', start: '08:00', end: '14:30', handover: 0, paidBreak: 0, unpaidBreak: 0, night: false, unconfirmed: true, colour: '#7A4FB5', sort: 20, guide: [['HSK_DOM', 3, 0]] },
+    { code: 'HA', name: 'Housekeeping afternoon', section: 'HSK_DOM', start: '15:00', end: '19:00', handover: 0, paidBreak: 0, unpaidBreak: 0, night: false, unconfirmed: true, colour: '#5B3A8C', sort: 21, guide: [['HSK_DOM', 1, 0]] },
+  ],
+};
+
+export const PERMISSIONS = [
+  ['rota.view', 'View rota and coverage', 'See rotas, coverage and vacancies', 'Rota'],
+  ['rota.edit', 'Draft and edit shifts', 'Add, change and remove draft shifts; copy weeks', 'Rota'],
+  ['rota.publish', 'Publish rota', 'Publish a date range of the rota to staff', 'Rota'],
+  ['rota.edit_published', 'Change published shifts', 'Change shifts staff can already see (staff are notified)', 'Rota'],
+  ['rota.staffing', 'Change staffing levels', 'Add or remove positions and record staffing variation reasons', 'Rota'],
+  ['rota.override_home', 'Override unauthorised-home block', 'Place someone at a home they are not authorised for, with a reason', 'Rota'],
+  ['absence.record', 'Record sickness', 'Record sickness absence (affected shifts become vacant)', 'Absence and cover'],
+  ['cover.send', 'Send cover requests', 'Offer vacant shifts to selected or suitable staff', 'Absence and cover'],
+  ['cover.approve', 'Approve cover and swaps', 'Choose the replacement for a vacancy; approve or reject swaps and help requests', 'Absence and cover'],
+  ['crosshome.authorise', 'Authorise cross-home working', 'Grant or withdraw an employee\'s authorisation to work at a home', 'People'],
+  ['employee.view', 'View employees (rota view)', 'See roles, authorised homes and operational restrictions', 'People'],
+  ['restriction.manage', 'Manage working restrictions', 'Add or end individual working restrictions', 'People'],
+  ['restriction.reasons', 'See restriction and sickness reasons', 'Confidential reasons behind restrictions and absences (every view is logged)', 'People'],
+  ['callout.manage', 'Record and authorise call-outs', 'Record maintenance call-outs', 'Maintenance'],
+  ['actuals.enter', 'Enter test actual times', 'Enter actual start and finish times for comparison with the rota', 'Hours and payroll'],
+  ['payroll.view', 'View hours and pay periods', 'See hours, call-outs and pay period dates', 'Hours and payroll'],
+  ['payroll.review', 'Payroll review', 'Approve or query hours differences and call-outs for payroll', 'Hours and payroll'],
+  ['audit.view', 'View audit history', 'See the audit history', 'Administration'],
+  ['settings.manage', 'Edit settings and permissions', 'Change shift patterns, staffing guides, settings and the permission matrix', 'Administration'],
+  ['admin.technical', 'Technical administration', 'Manage user accounts (unlock, deactivate). No access to confidential HR information', 'Administration'],
+  ['staff.self', 'Staff App', 'Own rota, extra shifts, swaps and notifications', 'Staff App'],
+];
+
+/** Proposed rota permission matrix (D10), held as data and editable in Settings. */
+export const ROLES: { code: string; name: string; description: string; scope: 'home' | 'organisation' | 'self'; perms: string[] }[] = [
+  { code: 'HOME_MANAGER', name: 'Home Manager', description: 'Manages the rota for their own home', scope: 'home',
+    perms: ['rota.view', 'rota.edit', 'rota.publish', 'rota.edit_published', 'rota.staffing', 'rota.override_home', 'absence.record', 'cover.send', 'cover.approve', 'callout.manage', 'actuals.enter', 'payroll.view', 'employee.view', 'audit.view'] },
+  { code: 'DEPUTY_MANAGER', name: 'Deputy Manager', description: 'Manages the rota for their own home (prototype assumption: same as Home Manager except overriding home authorisation)', scope: 'home',
+    perms: ['rota.view', 'rota.edit', 'rota.publish', 'rota.edit_published', 'rota.staffing', 'absence.record', 'cover.send', 'cover.approve', 'callout.manage', 'actuals.enter', 'payroll.view', 'employee.view', 'audit.view'] },
+  { code: 'FINANCE', name: 'Finance', description: 'All homes: edit and publish rotas (owner decision); payroll review', scope: 'organisation',
+    perms: ['rota.view', 'rota.edit', 'rota.publish', 'rota.edit_published', 'callout.manage', 'actuals.enter', 'payroll.view', 'payroll.review', 'audit.view'] },
+  { code: 'HR', name: 'HR', description: 'All homes: edit and publish rotas (owner decision); authorisations, restrictions, settings', scope: 'organisation',
+    perms: ['rota.view', 'rota.edit', 'rota.publish', 'rota.edit_published', 'rota.staffing', 'rota.override_home', 'absence.record', 'cover.send', 'cover.approve', 'crosshome.authorise', 'employee.view', 'restriction.manage', 'restriction.reasons', 'callout.manage', 'actuals.enter', 'payroll.view', 'payroll.review', 'audit.view', 'settings.manage'] },
+  { code: 'SYSTEM_ADMIN', name: 'Technical administrator', description: 'User accounts only; no rota editing and no confidential HR information', scope: 'organisation', perms: ['admin.technical'] },
+  { code: 'STAFF', name: 'Staff member', description: 'Staff App: own published rota, extra shifts, swaps, notifications', scope: 'self', perms: ['staff.self'] },
+];
+
+export const SETTINGS = [
+  { key: 'rota.week_start', value: 'monday', label: 'Rota week', description: 'Rota weeks run Monday to Sunday.', example: false, note: 'Confirmed by owner, 16 Dec 2026' },
+  { key: 'publication.min_days_ahead', value: 28, label: 'Minimum publication horizon (days)', description: 'Rotas must be published at least four weeks ahead.', example: false, note: 'Four weeks confirmed; calculation method below is a prototype assumption (D14)' },
+  { key: 'publication.method', value: 'A', label: 'Horizon calculation', description: 'A: every day up to today + 28 days is published. B: the four full Monday–Sunday weeks after this week are published.', example: true, note: 'Prototype assumption D14 (Option A); owner to approve' },
+  { key: 'rota.cross_home_mode', value: 'block_with_override', label: 'Unauthorised home', description: 'block_with_override: blocked unless a permitted user gives a reason. block: always blocked.', example: true, note: 'Prototype assumption' },
+  { key: 'example.min_rest_hours', value: 11, label: 'Minimum rest between shifts (hours)', description: 'Warning only.', example: true, note: 'Example, not an Ashmere rule (R7)' },
+  { key: 'example.max_weekly_hours', value: 48, label: 'Maximum paid hours in a week', description: 'Warning only.', example: true, note: 'Example, not an Ashmere rule (R7)' },
+  { key: 'example.overtime_threshold_hours', value: 40, label: 'Overtime label threshold (paid hours a week)', description: 'Extra shifts that take someone above this are labelled overtime; otherwise additional hours.', example: true, note: 'Example, not an Ashmere rule (P3, X8)' },
+  { key: 'payroll.cut_off_day', value: 19, label: 'Payroll cut-off day', description: 'Payroll cut-off is the 19th of each month.', example: false, note: 'Confirmed by owner' },
+  { key: 'payroll.pay_working_days_after', value: 5, label: 'Pay date (working days after cut-off)', description: 'Pay date is five working days after the 19th, skipping weekends and bank holidays.', example: false, note: 'Confirmed by owner' },
+  { key: 'payroll.bank_holiday_region', value: 'england-and-wales', label: 'Bank holiday calendar', description: 'Calendar used to skip bank holidays when working out the pay date.', example: true, note: 'Assumed England and Wales (P7)' },
+];
+
+/** England and Wales bank holidays, from gov.uk/bank-holidays (checked 16 Dec 2026). */
+export const BANK_HOLIDAYS: [string, string][] = [
+  ['2025-01-01', "New Year's Day"], ['2025-04-18', 'Good Friday'], ['2025-04-21', 'Easter Monday'], ['2025-05-05', 'Early May bank holiday'],
+  ['2025-05-26', 'Spring bank holiday'], ['2025-08-25', 'Summer bank holiday'], ['2025-12-25', 'Christmas Day'], ['2025-12-26', 'Boxing Day'],
+  ['2026-01-01', "New Year's Day"], ['2026-04-03', 'Good Friday'], ['2026-04-06', 'Easter Monday'], ['2026-05-04', 'Early May bank holiday'],
+  ['2026-05-25', 'Spring bank holiday'], ['2026-08-31', 'Summer bank holiday'], ['2026-12-25', 'Christmas Day'], ['2026-12-28', 'Boxing Day (substitute day)'],
+  ['2027-01-01', "New Year's Day"], ['2027-03-26', 'Good Friday'], ['2027-03-29', 'Easter Monday'], ['2027-05-03', 'Early May bank holiday'],
+  ['2027-05-31', 'Spring bank holiday'], ['2027-08-30', 'Summer bank holiday'], ['2027-12-27', 'Christmas Day (substitute day)'], ['2027-12-28', 'Boxing Day (substitute day)'],
+  ['2028-01-03', "New Year's Day (substitute day)"], ['2028-04-14', 'Good Friday'], ['2028-04-17', 'Easter Monday'], ['2028-05-01', 'Early May bank holiday'],
+  ['2028-05-29', 'Spring bank holiday'], ['2028-08-28', 'Summer bank holiday'], ['2028-12-25', 'Christmas Day'], ['2028-12-26', 'Boxing Day'],
+];
+
+export const TEST_PASSWORD = 'Fictional-Test-2026';
