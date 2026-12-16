@@ -1,0 +1,53 @@
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useApp } from './app-context';
+import { Layout } from './components/Layout';
+import { Login } from './pages/Login';
+import { Dashboard } from './pages/Dashboard';
+import { RotaPage } from './pages/Rota';
+import { FourWeek } from './pages/FourWeek';
+import { SicknessPage } from './pages/Sickness';
+import { CoverPage } from './pages/Cover';
+import { SwapsPage } from './pages/Swaps';
+import { MaintenancePage } from './pages/Maintenance';
+import { HoursPage } from './pages/Hours';
+import { EmployeesPage, EmployeePage } from './pages/Employees';
+import { PublicationsPage } from './pages/Publications';
+import { AuditPage } from './pages/Audit';
+import { SettingsPage } from './pages/Settings';
+import { UsersPage } from './pages/Users';
+import { NotificationsPage } from './pages/Notifications';
+import { StaffApp } from './staff/StaffApp';
+import { Loading } from './components/ui';
+
+export function App() {
+  const { me, loading, can } = useApp();
+  const loc = useLocation();
+  if (loading) return <Loading />;
+  if (!me) return loc.pathname === '/login' ? <Login /> : <Navigate to={`/login?next=${encodeURIComponent(loc.pathname)}`} replace />;
+  if (loc.pathname.startsWith('/staff')) return <StaffApp />;
+  const isManager = can('rota.view') || can('admin.technical') || can('settings.manage');
+  if (!isManager) return <Navigate to="/staff" replace />;
+  return (
+    <Routes>
+      <Route path="/login" element={<Navigate to="/" replace />} />
+      <Route element={<Layout />}>
+        <Route path="/" element={can('rota.view') ? <Dashboard /> : <Navigate to="/users" replace />} />
+        <Route path="/rota" element={<RotaPage />} />
+        <Route path="/four-weeks" element={<FourWeek />} />
+        <Route path="/sickness" element={<SicknessPage />} />
+        <Route path="/cover" element={<CoverPage />} />
+        <Route path="/swaps" element={<SwapsPage />} />
+        <Route path="/maintenance" element={<MaintenancePage />} />
+        <Route path="/hours" element={<HoursPage />} />
+        <Route path="/employees" element={<EmployeesPage />} />
+        <Route path="/employees/:id" element={<EmployeePage />} />
+        <Route path="/publications" element={<PublicationsPage />} />
+        <Route path="/audit" element={<AuditPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/users" element={<UsersPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}
