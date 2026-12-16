@@ -37,7 +37,7 @@ export async function manageRoutes(app: FastifyInstance) {
       const volunteers = await one(db(), `SELECT count(DISTINCT r.id)::int AS n FROM cover_request cr JOIN shift s ON s.id=cr.shift_id JOIN cover_response r ON r.cover_request_id=cr.id AND r.response='volunteered' WHERE cr.status='open' AND s.location_id=$1`, [h.id]);
       const swaps = await one(db(), `SELECT count(*)::int AS n FROM swap_request sw JOIN shift s ON s.id=sw.requester_shift_id WHERE sw.status='awaiting_manager' AND s.location_id=$1`, [h.id]);
       const help = await one(db(), `SELECT count(*)::int AS n FROM help_request hr JOIN shift s ON s.id=hr.shift_id WHERE hr.status='open' AND s.location_id=$1`, [h.id]);
-      const sick = await q(db(), `SELECT a.id, e.first_name || ' ' || e.last_name AS name, a.start_date, a.end_date FROM absence a JOIN employee e ON e.id=a.employee_id WHERE e.base_location_id=$1 AND a.end_date >= $2::date - 7 ORDER BY a.start_date DESC LIMIT 5`, [h.id, today]);
+      const sick = await q(db(), `SELECT a.id, e.first_name || ' ' || e.last_name AS name, a.start_date, a.end_date FROM absence a JOIN employee e ON e.id=a.employee_id WHERE a.status <> 'cancelled' AND e.base_location_id=$1 AND a.end_date >= $2::date - 7 ORDER BY a.start_date DESC LIMIT 5`, [h.id, today]);
       out.push({ ...h, horizon: hz, vacancies: vac, gapsNext7: gaps.length, gapDetails: gaps.slice(0, 8).map((g: any) => ({ date: g.date, shift: g.shiftName, state: g.state, filled: g.totalFilled, usual: g.totalUsual })),
         openCoverRequests: cover!.n, volunteersWaiting: volunteers!.n, swapsAwaiting: swaps!.n, helpRequests: help!.n, recentSickness: sick });
     }
@@ -59,7 +59,8 @@ export async function manageRoutes(app: FastifyInstance) {
         COALESCE((SELECT array_agg(a.label) FROM employee_authorised_role a WHERE a.employee_id=e.id AND a.withdrawn_at IS NULL), '{}') AS authorised_roles,
         COALESCE((SELECT array_agg(a.role_group) FROM employee_authorised_role a WHERE a.employee_id=e.id AND a.withdrawn_at IS NULL), '{}') AS authorised_groups,
         COALESCE((SELECT json_agg(json_build_object('text', r.operational_text, 'kind', r.kind, 'validTo', r.valid_to)) FROM restriction r WHERE r.employee_id=e.id AND r.ended_at IS NULL AND (r.valid_to IS NULL OR r.valid_to >= $3)), '[]') AS restrictions,
-        COALESCE((SELECT json_agg(json_build_object('start', a.start_date, 'end', a.end_date)) FROM absence a WHERE a.employee_id=e.id AND a.end_date >= $3 AND a.start_date <= $4), '[]') AS absences
+        COALESCE((SELECT json_agg(json_build_object('start', a.start_date, 'end', a.end_date)) FROM absence a WHERE a.status <> 'cancelled' AND a.employee_id=e.id AND a.end_date >= $3 AND a.start_date <= $4), '[]') AS absences,
+        COALESCE((SELECT json_agg(json_build_object('start', lr.start_date, 'end', lr.end_date, 'status', lr.status)) FROM leave_request lr WHERE lr.employee_id=e.id AND lr.status IN ('approved','cancellation_requested','requested') AND lr.end_date >= $3 AND lr.start_date <= $4), '[]') AS leave
         FROM employee e JOIN job_role jr ON jr.id=e.job_role_id JOIN department d ON d.id=jr.department_id JOIN location bl ON bl.id=e.base_location_id
         WHERE e.is_active AND jr.code <> 'MAINTENANCE' AND (e.base_location_id=$1 OR e.id = ANY($2)) ORDER BY jr.sort_order, e.last_name, e.first_name`, [qy.location, assignedIds, monday, sunday]);
     const cov = await coverage(db(), qy.location, monday, sunday);

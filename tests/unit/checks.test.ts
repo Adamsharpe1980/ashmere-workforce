@@ -3,7 +3,7 @@ import { evaluate, payLabel, runChecks, type EmpCtx, type TargetShift } from '..
 import type { Settings } from '../../server/src/lib/settings.ts';
 import { shiftInstants } from '../../server/src/lib/time.ts';
 
-const settings: Settings = { minDaysAhead: 28, publicationMethod: 'A', minRestHours: 11, maxWeeklyHours: 48, overtimeThresholdHours: 40, cutOffDay: 19, payWorkingDaysAfter: 5, bankHolidayRegion: 'england-and-wales', crossHomeMode: 'block_with_override', leaveYearStart: '01-01', notificationChannels: 'in_app', maxUploadMb: 5 };
+const settings: Settings = { minDaysAhead: 28, publicationMethod: 'A', minRestHours: 11, maxWeeklyHours: 48, overtimeThresholdHours: 40, cutOffDay: 19, payWorkingDaysAfter: 5, bankHolidayRegion: 'england-and-wales', crossHomeMode: 'block_with_override', leaveYearStart: '01-01', notificationChannels: 'in_app', maxUploadMb: 5, clockInWindowMinutes: 30, lateAfterMinutes: 5, earlyLeaveAfterMinutes: 5, extraTimeAfterMinutes: 15, missingClockOutAfterMinutes: 60, longAbsenceDays: 28, leaveOverlapScope: 'department', trainingExpiryWarningDays: 60, trainingRotaCheck: 'warning' };
 
 function emp(over: Partial<EmpCtx> = {}): EmpCtx {
   return { id: 1, name: 'Test Person', isActive: true, baseLocationId: 2, substantiveGroup: 'CARE', jobTitle: 'Care Assistant', authorisedGroups: [], authorisedLocationIds: [2],

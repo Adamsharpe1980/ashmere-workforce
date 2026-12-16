@@ -205,7 +205,7 @@ export async function peopleRoutes(app: FastifyInstance) {
 
   // ------------------------------------------------------------------ holiday
   app.get('/leave', async (req) => {
-    const qy = z.object({ location: zId.optional(), status: z.enum(['requested', 'approved', 'declined', 'cancelled']).optional() }).parse(req.query);
+    const qy = z.object({ location: zId.optional(), status: z.enum(['requested', 'approved', 'declined', 'cancelled', 'cancellation_requested', 'waiting']).optional() }).parse(req.query);
     const u = requirePerm(userOf(req), 'leave.approve', qy.location ?? null);
     return listLeave(db(), scopeFor(u, 'leave.approve'), qy.status ?? null, qy.location ?? null);
   });

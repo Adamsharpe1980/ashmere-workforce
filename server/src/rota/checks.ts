@@ -41,6 +41,8 @@ export interface EmpCtx {
   availability?: { weekday: number; state: 'available' | 'unavailable' | 'limited'; earliest: string | null; latest: string | null }[];
   /** Other shifts held by the employee (any home), excluding the one being checked */
   shifts: ShiftLite[];
+  /** Rota duties the person has no valid training or competency for (courses and competencies linked to a duty) */
+  dutyGaps?: { duty: string; what: string }[];
 }
 
 export interface RestrictionCtx {
@@ -157,6 +159,13 @@ export function runChecks(e: EmpCtx, s: TargetShift, settings: Settings): CheckR
       case 'no_duty':
         if (s.dutyTags.includes(r.params.duty)) add('RESTRICTION_DUTY', 'warning', `Restriction: ${r.operationalText}${temp}.`);
         break;
+    }
+  }
+
+  // Training and competency linked to a rota duty (setting: off, warning or block)
+  if (settings.trainingRotaCheck !== 'off') {
+    for (const g of (e.dutyGaps ?? []).filter((x) => s.dutyTags.includes(x.duty))) {
+      add('TRAINING_GAP', settings.trainingRotaCheck === 'block' ? 'block' : 'warning', `${g.duty}: ${e.name} has no valid ${g.what}.`);
     }
   }
 

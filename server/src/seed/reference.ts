@@ -93,6 +93,16 @@ export const PERMISSIONS = [
   ['leave.approve', 'Approve holiday', 'Approve or decline holiday requests (the person\'s shifts in those dates become vacant)', 'Absence and cover'],
   ['leave.entitlement', 'Set holiday entitlements', 'Enter each person\'s holiday entitlement for a leave year', 'Absence and cover'],
   ['access.manage', 'Manage sign-ins and roles', 'Create individual sign-ins for employees and give or remove Management Website roles', 'Administration'],
+  // Stage 3: HR programme
+  ['attendance.view', 'View attendance', 'See clock-in and clock-out records, exceptions and attendance hours', 'Attendance'],
+  ['attendance.review', 'Review attendance', 'Approve or query attendance, decide extra time and correction requests, record clock times for staff', 'Attendance'],
+  ['absence.view', 'View absence records and reports', 'See absence history, return-to-work records (operational parts) and absence reports', 'Absence and cover'],
+  ['absence.confidential', 'See confidential absence information', 'Confidential sickness reasons, confidential return-to-work notes and medical documents (every view is logged)', 'Absence and cover'],
+  ['leave.view', 'View holiday calendars', 'See holiday calendars and the holiday overview', 'Absence and cover'],
+  ['training.view', 'View training', 'See the training matrix, training records, competencies and training reports', 'Training'],
+  ['training.manage', 'Manage training', 'Set up courses, competencies and role requirements; record training for staff', 'Training'],
+  ['training.verify', 'Verify training evidence', 'Check certificates and evidence and mark training records verified or rejected', 'Training'],
+  ['competency.assess', 'Assess competency', 'Record competency assessments', 'Training'],
 ];
 
 /**
@@ -108,6 +118,15 @@ export const NEW_PERMISSION_GRANTS: Record<string, string[]> = {
   'leave.approve': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR'],
   'leave.entitlement': ['HR'],
   'access.manage': ['HR'],
+  'attendance.view': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR', 'FINANCE'],
+  'attendance.review': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR'],
+  'absence.view': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR'],
+  'absence.confidential': ['HR'],
+  'leave.view': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR'],
+  'training.view': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR', 'TRAINING_LEAD'],
+  'training.manage': ['HR', 'TRAINING_LEAD'],
+  'training.verify': ['HR', 'TRAINING_LEAD'],
+  'competency.assess': ['HOME_MANAGER', 'HR', 'TRAINING_LEAD'],
 };
 
 export const DOCUMENT_CATEGORIES = [
@@ -116,7 +135,15 @@ export const DOCUMENT_CATEGORIES = [
   { code: 'SUPERVISION', name: 'Supervision and appraisal', access: 'employee', sort: 3 },
   { code: 'IDENTITY', name: 'Identity and right to work', access: 'hr', sort: 4 },
   { code: 'DBS', name: 'DBS', access: 'hr', sort: 5 },
+  { code: 'MEDICAL', name: 'Fit notes and medical', access: 'hr', sort: 6 },
   { code: 'OTHER', name: 'Other', access: 'managers', sort: 9 },
+];
+
+/** Absence types: examples until Ashmere confirms its list. Sickness is created by the database migration. */
+export const ABSENCE_TYPES = [
+  { code: 'sickness', name: 'Sickness', sickness: true, rtw: true, sort: 1 },
+  { code: 'unauthorised', name: 'Unauthorised absence', sickness: false, rtw: false, sort: 2 },
+  { code: 'other_authorised', name: 'Other authorised absence', sickness: false, rtw: false, sort: 3 },
 ];
 
 /** Proposed rota permission matrix (D10), held as data and editable in Settings. */
@@ -129,6 +156,8 @@ export const ROLES: { code: string; name: string; description: string; scope: 'h
     perms: ['rota.view', 'rota.edit', 'rota.publish', 'rota.edit_published', 'callout.manage', 'actuals.enter', 'payroll.view', 'payroll.review', 'audit.view'] },
   { code: 'HR', name: 'HR', description: 'All homes: edit and publish rotas (owner decision); authorisations, restrictions, settings', scope: 'organisation',
     perms: ['rota.view', 'rota.edit', 'rota.publish', 'rota.edit_published', 'rota.staffing', 'rota.override_home', 'absence.record', 'cover.send', 'cover.approve', 'crosshome.authorise', 'employee.view', 'restriction.manage', 'restriction.reasons', 'callout.manage', 'actuals.enter', 'payroll.view', 'payroll.review', 'audit.view', 'settings.manage'] },
+  { code: 'TRAINING_LEAD', name: 'Training and quality lead', description: 'All homes: training matrix, courses, requirements, evidence verification and competency (no rota editing, no confidential HR information)', scope: 'organisation',
+    perms: ['employee.view', 'audit.view'] },
   { code: 'SYSTEM_ADMIN', name: 'Technical administrator', description: 'User accounts only; no rota editing and no confidential HR information', scope: 'organisation', perms: ['admin.technical'] },
   { code: 'STAFF', name: 'Staff member', description: 'Staff App: own published rota, extra shifts, swaps, notifications', scope: 'self', perms: ['staff.self'] },
 ];
@@ -146,6 +175,15 @@ export const SETTINGS = [
   { key: 'leave.year_start', value: '01-01', label: 'Leave year starts (MM-DD)', description: 'First day of the holiday year, used to show balances. Entitlements themselves are entered per person by HR.', example: true, note: 'Example, not an Ashmere rule: owner to confirm' },
   { key: 'notifications.channels', value: 'in_app', label: 'Notification channels', description: 'in_app: notifications appear in the app. in_app_and_push: also queue a phone push (not connected yet; queued pushes are recorded as skipped).', example: true, note: 'In-app only for now (owner, 16 Dec 2026)' },
   { key: 'documents.max_upload_mb', value: 5, label: 'Largest document upload (MB)', description: 'PDF, PNG or JPEG only.', example: true, note: 'Prototype assumption' },
+  { key: 'attendance.clock_in_window_minutes', value: 30, label: 'Earliest clock-in before a shift (minutes)', description: 'Staff can clock in for a published shift from this many minutes before it starts.', example: true, note: 'Example, not an Ashmere rule: owner to confirm' },
+  { key: 'attendance.late_after_minutes', value: 5, label: 'Late arrival flagged after (minutes)', description: 'A clock-in more than this many minutes after the shift start is flagged as late for the manager to review.', example: true, note: 'Example, not an Ashmere rule: owner to confirm' },
+  { key: 'attendance.early_leave_after_minutes', value: 5, label: 'Early departure flagged after (minutes)', description: 'A clock-out more than this many minutes before the shift end is flagged as an early departure.', example: true, note: 'Example, not an Ashmere rule: owner to confirm' },
+  { key: 'attendance.extra_time_after_minutes', value: 15, label: 'Extra time flagged after (minutes)', description: 'Time worked beyond the planned paid time by more than this is flagged for the manager to accept as additional hours or overtime, or not.', example: true, note: 'Example, not an Ashmere rule: owner to confirm' },
+  { key: 'attendance.missing_clock_out_after_minutes', value: 60, label: 'Missing clock-out alert after (minutes)', description: 'If someone is still clocked in this long after their shift ended, they and their managers are alerted.', example: true, note: 'Example, not an Ashmere rule: owner to confirm' },
+  { key: 'absence.long_term_after_days', value: 28, label: 'Long absence in reports (calendar days)', description: 'Absences longer than this are shown separately in absence reports. Reporting only: no action is taken automatically.', example: true, note: 'Example, not an Ashmere policy: owner to confirm' },
+  { key: 'leave.overlap_scope', value: 'department', label: 'Holiday overlap warning', description: 'department: warn when others in the same department at the same home are off on the same days. home: anyone at the same home.', example: true, note: 'Example: owner to confirm' },
+  { key: 'training.expiry_warning_days', value: 60, label: 'Training "due soon" warning (days)', description: 'Training that expires within this many days shows as due soon in the matrix and the Staff App.', example: true, note: 'Example, not an Ashmere rule: owner to confirm' },
+  { key: 'training.rota_check', value: 'warning', label: 'Training check on the rota', description: 'When a shift has a duty linked to a course or competency (for example Medication administration) and the person has no valid verified record: off, warning (needs a reason) or block.', example: true, note: 'Example: owner to confirm' },
   { key: 'payroll.bank_holiday_region', value: 'england-and-wales', label: 'Bank holiday calendar', description: 'Calendar used to skip bank holidays when working out the pay date.', example: true, note: 'Assumed England and Wales (P7)' },
 ];
 

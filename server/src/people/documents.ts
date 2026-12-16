@@ -40,8 +40,17 @@ export async function listDocuments(db: Db, employeeId: number, levels: DocAcces
       WHERE d.employee_id=$1 AND d.removed_at IS NULL AND d.access = ANY($2) ORDER BY dc.sort_order, d.uploaded_at DESC`, [employeeId, levels]);
 }
 
-export async function uploadDocument(c: pg.PoolClient, u: CurrentUser, employeeId: number, input: { category: string; title: string; fileName: string; contentBase64: string; access?: DocAccess; expiresOn?: string | null }) {
-  const ref = await requireOnEmployee(c, u, 'documents.manage', employeeId, 'any');
+export async function uploadDocument(c: pg.PoolClient, u: CurrentUser, employeeId: number, input: { category: string; title: string; fileName: string; contentBase64: string; access?: DocAccess; expiresOn?: string | null; absenceId?: number | null }) {
+  await requireOnEmployee(c, u, 'documents.manage', employeeId, 'any');
+  return storeDocument(c, u, employeeId, input);
+}
+
+/**
+ * Store a document without a permission check. Callers check first: HR uploads (above), or a person sending
+ * their own fit note or training certificate from the Staff App.
+ */
+export async function storeDocument(c: pg.PoolClient, u: CurrentUser, employeeId: number, input: { category: string; title: string; fileName: string; contentBase64: string; access?: DocAccess; expiresOn?: string | null; absenceId?: number | null }, opts: { notify?: boolean } = {}) {
+  const ref = await loadEmployeeRef(c, employeeId);
   const cat = await one(c, `SELECT code, name, default_access FROM document_category WHERE code=$1`, [input.category]);
   if (!cat) throw new HttpError(400, 'Choose a document type.');
   const buf = Buffer.from(input.contentBase64, 'base64');
@@ -52,12 +61,12 @@ export async function uploadDocument(c: pg.PoolClient, u: CurrentUser, employeeI
   if (!mime) throw new HttpError(415, 'Only PDF, PNG or JPEG files can be uploaded.');
   const access: DocAccess = input.access ?? cat.default_access;
   const fileName = input.fileName.replace(/[^\w .()-]/g, '_').slice(0, 120) || 'document';
-  const r = await one(c, `INSERT INTO employee_document (employee_id, category, title, file_name, mime_type, size_bytes, sha256, content, access, expires_on, uploaded_by, uploaded_by_name)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
-    [employeeId, cat.code, input.title.trim() || cat.name, fileName, mime, buf.length, crypto.createHash('sha256').update(buf).digest('hex'), buf, access, input.expiresOn || null, u.id, u.displayName]);
+  const r = await one(c, `INSERT INTO employee_document (employee_id, category, title, file_name, mime_type, size_bytes, sha256, content, access, expires_on, uploaded_by, uploaded_by_name, absence_id)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+    [employeeId, cat.code, input.title.trim() || cat.name, fileName, mime, buf.length, crypto.createHash('sha256').update(buf).digest('hex'), buf, access, input.expiresOn || null, u.id, u.displayName, input.absenceId ?? null]);
   await audit(c, u, { action: 'document.uploaded', entityType: 'employee', entityId: employeeId, locationId: ref.baseLocationId,
-    summary: `Document added for ${ref.name}: "${input.title.trim() || cat.name}" (${cat.name}; visible to ${ACCESS_LABEL[access]})` });
-  if (access === 'employee') await notifyEmployee(c, employeeId, 'document.added', 'A document was added to your record', `"${input.title.trim() || cat.name}" is in Me → Documents.`, { documentId: r!.id });
+    summary: `Document added for ${ref.name}: "${input.title.trim() || cat.name}" (${cat.name}; visible to ${ACCESS_LABEL[access]})${u.employeeId === employeeId ? ', sent by them' : ''}` });
+  if (access === 'employee' && opts.notify !== false && u.employeeId !== employeeId) await notifyEmployee(c, employeeId, 'document.added', 'A document was added to your record', `"${input.title.trim() || cat.name}" is in Me → Documents.`, { documentId: r!.id });
   return { id: r!.id as number };
 }
 
@@ -78,7 +87,9 @@ export async function openDocument(c: Db, u: CurrentUser, id: number) {
   if (!d) throw new HttpError(404, 'Document not found.');
   const ref = await loadEmployeeRef(c, d.employee_id);
   const self = u.employeeId === d.employee_id && u.grants.some((g) => g.permissions.has('staff.self'));
-  if (!visibleLevels(u, ref, self).includes(d.access)) throw new HttpError(404, 'Document not found.');
+  // Training evidence can also be opened by people who verify training (never HR-only files)
+  const trainingVerifier = d.category === 'TRAINING' && d.access !== 'hr' && canOnEmployee(u, 'training.verify', ref);
+  if (!visibleLevels(u, ref, self).includes(d.access) && !trainingVerifier) throw new HttpError(404, 'Document not found.');
   await audit(c, u, { action: 'document.opened', entityType: 'employee', entityId: d.employee_id, locationId: ref.baseLocationId, summary: `Opened "${d.title}" on ${self ? 'their own record' : `${ref.name}'s record`}` });
   return { fileName: d.file_name as string, mimeType: d.mime_type as string, content: d.content as Buffer };
 }

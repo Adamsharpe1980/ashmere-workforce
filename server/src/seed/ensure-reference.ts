@@ -1,6 +1,6 @@
 import type { Db } from '../db/pool.ts';
 import { one } from '../db/pool.ts';
-import { DOCUMENT_CATEGORIES, NEW_PERMISSION_GRANTS, PERMISSIONS, ROLES, SETTINGS } from './reference.ts';
+import { ABSENCE_TYPES, DOCUMENT_CATEGORIES, NEW_PERMISSION_GRANTS, PERMISSIONS, ROLES, SETTINGS } from './reference.ts';
 
 /**
  * Bring reference data on an existing database up to date after an upgrade: new permissions (with their default
@@ -10,6 +10,11 @@ import { DOCUMENT_CATEGORIES, NEW_PERMISSION_GRANTS, PERMISSIONS, ROLES, SETTING
 export async function ensureReference(db: Db) {
   const hasRoles = await one(db, `SELECT count(*)::int AS n FROM app_role`);
   if (!hasRoles || hasRoles.n === 0) return; // empty database: the seed loads everything
+  // Roles added after the first release, with their starting permissions (only when the role is new)
+  for (const [i, r] of ROLES.entries()) {
+    const ins = await db.query(`INSERT INTO app_role VALUES ($1,$2,$3,$4,$5) ON CONFLICT (code) DO NOTHING RETURNING code`, [r.code, r.name, r.description, r.scope, i]);
+    if (ins.rowCount) for (const p of r.perms) await db.query(`INSERT INTO role_permission (role_code, permission_code) SELECT $1, $2 WHERE EXISTS (SELECT 1 FROM permission WHERE code=$2) ON CONFLICT DO NOTHING`, [r.code, p]);
+  }
   for (const [i, p] of PERMISSIONS.entries()) {
     const r = await db.query(`INSERT INTO permission (code, name, description, area, sort_order) VALUES ($1,$2,$3,$4,$5)
         ON CONFLICT (code) DO UPDATE SET name=EXCLUDED.name, description=EXCLUDED.description, area=EXCLUDED.area, sort_order=EXCLUDED.sort_order
@@ -29,6 +34,9 @@ export async function grantDefaults(db: Db, permission: string) {
 export async function ensureCategoriesAndSettings(db: Db) {
   for (const d of DOCUMENT_CATEGORIES) {
     await db.query(`INSERT INTO document_category (code, name, default_access, sort_order) VALUES ($1,$2,$3,$4) ON CONFLICT (code) DO NOTHING`, [d.code, d.name, d.access, d.sort]);
+  }
+  for (const t of ABSENCE_TYPES) {
+    await db.query(`INSERT INTO absence_type (code, name, is_sickness, needs_return_to_work, is_example, sort_order) VALUES ($1,$2,$3,$4,true,$5) ON CONFLICT (code) DO NOTHING`, [t.code, t.name, t.sickness, t.rtw, t.sort]);
   }
   for (const s of SETTINGS) {
     await db.query(`INSERT INTO setting (key, value, label, description, is_example, status_note) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (key) DO NOTHING`,

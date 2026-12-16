@@ -2,6 +2,7 @@ import type { Db } from '../db/pool.ts';
 import { q, one } from '../db/pool.ts';
 import { addDays } from '../lib/time.ts';
 import type { EmpCtx, TargetShift } from './checks.ts';
+import { dutyGaps } from '../hr/training.ts';
 
 /** Load allocation context for several employees around a date window. */
 export async function loadEmpCtx(db: Db, employeeIds: number[], fromDate: string, toDate: string, excludeShiftIds: number[] = []): Promise<Map<number, EmpCtx>> {
@@ -29,12 +30,13 @@ export async function loadEmpCtx(db: Db, employeeIds: number[], fromDate: string
   for (const r of await q(db, `SELECT id, employee_id, kind, params, operational_text, valid_from, valid_to FROM restriction WHERE employee_id = ANY($1) AND ended_at IS NULL`, [employeeIds])) {
     out.get(r.employee_id)!.restrictions.push({ id: r.id, kind: r.kind, params: r.params, operationalText: r.operational_text, validFrom: r.valid_from, validTo: r.valid_to });
   }
-  for (const r of await q(db, `SELECT employee_id, start_date, end_date FROM absence WHERE employee_id = ANY($1) AND end_date >= $2 AND start_date <= $3`, [employeeIds, from, to])) {
+  for (const r of await q(db, `SELECT employee_id, start_date, end_date FROM absence WHERE status <> 'cancelled' AND employee_id = ANY($1) AND end_date >= $2 AND start_date <= $3`, [employeeIds, from, to])) {
     out.get(r.employee_id)!.absences.push({ startDate: r.start_date, endDate: r.end_date });
   }
-  for (const r of await q(db, `SELECT employee_id, start_date, end_date FROM leave_request WHERE employee_id = ANY($1) AND status = 'approved' AND end_date >= $2 AND start_date <= $3`, [employeeIds, from, to])) {
+  for (const r of await q(db, `SELECT employee_id, start_date, end_date FROM leave_request WHERE employee_id = ANY($1) AND status IN ('approved','cancellation_requested') AND end_date >= $2 AND start_date <= $3`, [employeeIds, from, to])) {
     out.get(r.employee_id)!.leave!.push({ startDate: r.start_date, endDate: r.end_date });
   }
+  for (const [id, gaps] of await dutyGaps(db, employeeIds, fromDate)) out.get(id)!.dutyGaps = gaps;
   for (const r of await q(db, `SELECT employee_id, weekday, state, earliest, latest FROM availability WHERE employee_id = ANY($1)`, [employeeIds])) {
     out.get(r.employee_id)!.availability!.push({ weekday: r.weekday, state: r.state, earliest: r.earliest, latest: r.latest });
   }

@@ -10,31 +10,11 @@ import { can, HttpError, requirePerm, type CurrentUser } from '../auth/permissio
 import { evaluate, payLabel, runChecks, weekPaidMinutes } from './checks.ts';
 import { loadEmpCtx, loadTargetShift } from './context.ts';
 import { allocate, getShift, unassign } from './service.ts';
+import { recordAbsence } from '../hr/absence.ts';
 
-/** Record sickness: affected future shifts become vacant automatically. */
+/** Record sickness: affected future shifts become vacant automatically. (Now part of absence management.) */
 export async function recordSickness(c: pg.PoolClient, user: CurrentUser, input: { employeeId: number; startDate: string; endDate: string; notes?: string; confidentialDetail?: string }) {
-  const emp = await one(c, `SELECT id, first_name || ' ' || last_name AS name, base_location_id FROM employee WHERE id=$1`, [input.employeeId]);
-  if (!emp) throw new HttpError(404, 'Employee not found.');
-  requirePerm(user, 'absence.record', emp.base_location_id);
-  if (input.endDate < input.startDate) throw new HttpError(400, 'The last day must be on or after the first day.');
-  const abs = await one(c, `INSERT INTO absence (employee_id, kind, start_date, end_date, notes, recorded_by) VALUES ($1,'sickness',$2,$3,$4,$5) RETURNING id`,
-    [emp.id, input.startDate, input.endDate, input.notes ?? '', user.id]);
-  if (input.confidentialDetail?.trim()) await c.query(`INSERT INTO absence_confidential (absence_id, detail) VALUES ($1,$2)`, [abs!.id, input.confidentialDetail.trim()]);
-  await audit(c, user, { action: 'absence.recorded', entityType: 'absence', entityId: abs!.id, locationId: emp.base_location_id,
-    summary: `Sickness recorded for ${emp.name}: ${input.startDate} to ${input.endDate}`, after: { startDate: input.startDate, endDate: input.endDate } });
-
-  // Shifts that have not started yet, at any home
-  const affected = await q(c, `SELECT id FROM shift WHERE employee_id=$1 AND deleted_at IS NULL AND shift_date BETWEEN $2 AND $3 AND start_at > $4 ORDER BY start_at`,
-    [emp.id, input.startDate, input.endDate, now()]);
-  const vacated = [];
-  for (const s of affected) {
-    vacated.push(await unassign(c, user, s.id, `Sickness absence recorded`, 'sickness', { skipEditCheck: true, notify: false }));
-  }
-  if (vacated.length) {
-    await notifyEmployee(c, emp.id, 'absence.recorded', 'Sickness recorded',
-      `Your sickness absence from ${input.startDate} to ${input.endDate} has been recorded. ${vacated.length} shift${vacated.length === 1 ? ' has' : 's have'} been taken off your rota.`, { absenceId: abs!.id });
-  }
-  return { absenceId: abs!.id, vacated };
+  return recordAbsence(c, user, { ...input, kind: 'sickness' });
 }
 
 /** Rank everyone who could cover a vacancy. Suggestions only: nobody is allocated automatically. */

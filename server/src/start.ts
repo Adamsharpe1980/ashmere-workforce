@@ -7,6 +7,7 @@ import { ensureReference } from './seed/ensure-reference.ts';
 import { buildApp } from './app.ts';
 import { dispatchPending } from './notify/channels.ts';
 import { applyDueLeavers } from './people/records.ts';
+import { alertMissingClockOuts } from './hr/attendance.ts';
 
 export async function startDatabase() {
   let stop: (() => Promise<void>) | undefined;
@@ -38,6 +39,7 @@ async function main() {
   const dispatcher = setInterval(() => {
     dispatchPending(getPool()).catch(() => {});
     applyDueLeavers(getPool()).catch(() => {});
+    alertMissingClockOuts(getPool()).catch(() => {});
   }, 60_000);
   let stopping = false;
   const shutdown = async () => {

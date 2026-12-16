@@ -15,6 +15,10 @@ import { reportSickness, withdrawSicknessReport } from '../people/sickness.ts';
 import { listDocuments, openDocument } from '../people/documents.ts';
 import { FICTIONAL_RULES } from '../people/fictional.ts';
 import { zAvailability, zContact, zEmergency } from './people.ts';
+import { clockIn, clockOut, myAttendance, requestCorrection, withdrawCorrection } from '../hr/attendance.ts';
+import { addAbsenceDocument, myAbsences } from '../hr/absence.ts';
+import { requestLeaveCancellation } from '../people/leave.ts';
+import { addTrainingRecord, employeeTraining } from '../hr/training.ts';
 
 /** Staff App: staff see their own PUBLISHED shifts only. */
 export async function staffRoutes(app: FastifyInstance) {
@@ -137,5 +141,38 @@ export async function staffRoutes(app: FastifyInstance) {
     reply.header('Content-Type', f.mimeType);
     reply.header('Content-Disposition', `attachment; filename="${f.fileName.replace(/"/g, '')}"`);
     return reply.send(f.content);
+  });
+
+  // ---------------------------------------------------------------- stage 3: clocking, absence, holiday cancellation, training
+  app.get('/attendance', async (req) => myAttendance(db(), staffOf(req).employeeId));
+  app.post('/clock-in', async (req) => {
+    const b = z.object({ note: z.string().trim().max(300).optional() }).parse(req.body ?? {});
+    return tx((c) => clockIn(c, staffOf(req), b));
+  });
+  app.post('/clock-out', async (req) => {
+    const b = z.object({ note: z.string().trim().max(300).optional() }).parse(req.body ?? {});
+    return tx((c) => clockOut(c, staffOf(req), b));
+  });
+  app.post('/attendance-corrections', async (req) => {
+    const b = z.object({ attendanceId: zId.nullable().optional(), shiftId: zId.nullable().optional(), clockIn: z.string().datetime({ offset: true }).nullable().optional(),
+      clockOut: z.string().datetime({ offset: true }).nullable().optional(), reason: z.string().trim().min(3, 'Please say what happened').max(500) }).parse(req.body);
+    return tx((c) => requestCorrection(c, staffOf(req), b));
+  });
+  app.post('/attendance-corrections/:id/withdraw', async (req) => tx((c) => withdrawCorrection(c, staffOf(req), idParam(req))));
+  app.post('/leave/:id/cancellation', async (req) => {
+    const b = z.object({ reason: z.string().trim().min(3, 'Please say why').max(300) }).parse(req.body);
+    return tx((c) => requestLeaveCancellation(c, staffOf(req), idParam(req), b.reason));
+  });
+  app.get('/absences', async (req) => myAbsences(db(), staffOf(req).employeeId));
+  app.post('/absences/:id/documents', { bodyLimit: 30_000_000 }, async (req) => {
+    const b = z.object({ title: z.string().trim().max(120).default('Fit note'), fileName: z.string().trim().min(1).max(200), contentBase64: z.string().min(1) }).parse(req.body);
+    return tx((c) => addAbsenceDocument(c, staffOf(req), idParam(req), b, true));
+  });
+  app.get('/training', async (req) => employeeTraining(db(), staffOf(req).employeeId));
+  app.post('/training', { bodyLimit: 30_000_000 }, async (req) => {
+    const u = staffOf(req);
+    const b = z.object({ courseId: zId, completedOn: zDate, expiresOn: zDate.nullable().optional(), provider: z.string().max(120).optional(),
+      certificate: z.object({ fileName: z.string().trim().min(1).max(200), contentBase64: z.string().min(1) }).nullable().optional() }).parse(req.body);
+    return tx((c) => addTrainingRecord(c, u, { ...b, employeeId: u.employeeId }, true));
   });
 }

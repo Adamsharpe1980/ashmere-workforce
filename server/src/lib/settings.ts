@@ -14,6 +14,15 @@ export interface Settings {
   leaveYearStart: string;            // MM-DD
   notificationChannels: 'in_app' | 'in_app_and_push';
   maxUploadMb: number;
+  clockInWindowMinutes: number;
+  lateAfterMinutes: number;
+  earlyLeaveAfterMinutes: number;
+  extraTimeAfterMinutes: number;
+  missingClockOutAfterMinutes: number;
+  longAbsenceDays: number;
+  leaveOverlapScope: 'department' | 'home';
+  trainingExpiryWarningDays: number;
+  trainingRotaCheck: 'off' | 'warning' | 'block';
 }
 
 export async function loadSettings(db: Db): Promise<Settings> {
@@ -33,6 +42,15 @@ export async function loadSettings(db: Db): Promise<Settings> {
     leaveYearStart: g('leave.year_start', '01-01'),
     notificationChannels: g('notifications.channels', 'in_app'),
     maxUploadMb: g('documents.max_upload_mb', 5),
+    clockInWindowMinutes: g('attendance.clock_in_window_minutes', 30),
+    lateAfterMinutes: g('attendance.late_after_minutes', 5),
+    earlyLeaveAfterMinutes: g('attendance.early_leave_after_minutes', 5),
+    extraTimeAfterMinutes: g('attendance.extra_time_after_minutes', 15),
+    missingClockOutAfterMinutes: g('attendance.missing_clock_out_after_minutes', 60),
+    longAbsenceDays: g('absence.long_term_after_days', 28),
+    leaveOverlapScope: g('leave.overlap_scope', 'department'),
+    trainingExpiryWarningDays: g('training.expiry_warning_days', 60),
+    trainingRotaCheck: g('training.rota_check', 'warning'),
   };
 }
 
