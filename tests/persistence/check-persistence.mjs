@@ -65,6 +65,23 @@ const original = await settingValue(cookie);
 const changed = original + 2;
 const put = await fetch(`${base}/api/settings/${KEY}`, { method: 'PUT', headers: { cookie, 'content-type': 'application/json', 'x-aw-request': '1' }, body: JSON.stringify({ value: changed, reason: 'Persistence check' }) });
 check(put.ok, `Changed "${KEY}" from ${original} to ${changed}`);
+
+// A new fictional employee record, with contact details and an emergency contact
+const opts = await (await fetch(`${base}/api/people/form-options`, { headers: { cookie } })).json();
+const post = (url, body, method = 'POST') => fetch(`${base}/api${url}`, { method, headers: { cookie, 'content-type': 'application/json', 'x-aw-request': '1' }, body: JSON.stringify(body) });
+const created = await post('/people', { firstName: 'Persist', lastName: 'Check', email: 'persist.check@example.test', baseLocationId: opts.homes[0].id, jobRoleId: opts.jobRoles[0].id,
+  contractType: 'contracted', contractedMinutesWeek: 1800, startDate: new Date().toISOString().slice(0, 10) });
+const newId = created.ok ? (await created.json()).id : null;
+const contact = newId && await post(`/people/${newId}/contact`, { town: 'Persistville', postcode: 'ZZ99 9ZZ' }, 'PUT');
+const emerg = newId && await post(`/people/${newId}/emergency-contacts`, { contacts: [{ name: 'Rowan Example', relationship: 'Partner', phone: '07700900999' }] }, 'PUT');
+check(Boolean(newId && contact.ok && emerg.ok), 'Created a fictional employee record with contact details and an emergency contact');
+async function employeeLooksRight() {
+  const r = await fetch(`${base}/api/people/${newId}`, { headers: { cookie } });
+  if (!r.ok) return false;
+  const p = await r.json();
+  return p.employee.name === 'Persist Check' && p.personal?.town === 'Persistville' && p.personal?.emergencyContacts?.[0]?.name === 'Rowan Example'
+    && p.employmentHistory?.some((h) => h.change_type === 'started');
+}
 await stop(server);
 
 server = await start();
@@ -72,6 +89,7 @@ check((await settingValue(cookie)) === changed, 'After a restart the change is s
 check((await settingValue(cookie)) !== undefined, 'After a restart the existing sign-in session still works');
 const audit = await (await fetch(`${base}/api/audit?q=Persistence%20check`, { headers: { cookie } })).json();
 check(JSON.stringify(audit).includes('Persistence check'), 'After a restart the audit history still holds the change');
+check(await employeeLooksRight(), 'After a restart the new employee record, contact details, emergency contact and history are still there');
 
 // Simulate the window being closed or the PC losing power: no clean shutdown.
 const exited = new Promise((r) => server.once('exit', r));
@@ -79,12 +97,15 @@ server.kill('SIGKILL');
 await exited;
 server = await start();
 check((await settingValue(cookie)) === changed, 'After the app is killed without shutting down, it restarts and the change is still there');
+check(await employeeLooksRight(), 'After the app is killed without shutting down, the new employee record is still there');
 await stop(server);
 
 reset();
 server = await start();
 cookie = await signIn(email);
 check((await settingValue(cookie)) === original, `After a reset the setting is back to ${original}`);
+const after = await (await fetch(`${base}/api/people?status=all`, { headers: { cookie } })).json();
+check(!after.some((e) => e.name === 'Persist Check'), 'After a reset the added employee is gone and only the fictional data remains');
 await stop(server);
 
 rmSync(env.AW_DATA_DIR, { recursive: true, force: true });

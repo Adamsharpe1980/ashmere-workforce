@@ -8,6 +8,7 @@ import type { Shift } from '../types';
 import { NotificationList } from '../pages/Notifications';
 import { Empty, ErrorBox, Loading, Modal, useLoad } from '../components/ui';
 import { TestBanner } from '../components/Layout';
+import { ChangePassword, MeHome, MyAvailability, MyDetails, MyDocuments, MyHoliday, MyJob, MySickness } from './Me';
 
 /** Staff App: a phone-sized app. Staff see their own published shifts only. */
 export function StaffApp() {
@@ -36,6 +37,14 @@ export function StaffApp() {
           <Route path="/staff/extra" element={<ExtraShifts />} />
           <Route path="/staff/swaps" element={<MySwaps />} />
           <Route path="/staff/inbox" element={<><h2 style={{ marginBottom: 8 }}>Inbox</h2><NotificationList compact /></>} />
+          <Route path="/staff/me" element={<MeHome />} />
+          <Route path="/staff/me/details" element={<MyDetails />} />
+          <Route path="/staff/me/job" element={<MyJob />} />
+          <Route path="/staff/me/availability" element={<MyAvailability />} />
+          <Route path="/staff/me/holiday" element={<MyHoliday />} />
+          <Route path="/staff/me/sickness" element={<MySickness />} />
+          <Route path="/staff/me/documents" element={<MyDocuments />} />
+          <Route path="/staff/me/password" element={<ChangePassword />} />
           <Route path="*" element={<Navigate to="/staff" replace />} />
         </Routes>
       </main>
@@ -45,6 +54,7 @@ export function StaffApp() {
         <NavLink to="/staff/extra"><span className="ico">＋</span>Extra shifts</NavLink>
         <NavLink to="/staff/swaps"><span className="ico">⇄</span>Swaps</NavLink>
         <NavLink to="/staff/inbox"><span className="ico">✉</span>Inbox{me.unread > 0 && <span className="badge">{me.unread}</span>}</NavLink>
+        <NavLink to="/staff/me"><span className="ico">☺</span>Me</NavLink>
       </nav>
     </div>
   );
@@ -97,7 +107,7 @@ function MyRota() {
   const now = meta?.now ?? '';
   return (
     <>
-      <h2 style={{ marginBottom: 8 }}>My rota</h2>
+      <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}><h2>My rota</h2><Link to="/staff/swaps" className="btn small">My swap requests</Link></div>
       {data.length === 0 ? <Empty>No published shifts.</Empty> : data.map((s: any) => {
         const future = s.startAt > now;
         return (

@@ -83,7 +83,40 @@ export const PERMISSIONS = [
   ['audit.view', 'View audit history', 'See the audit history', 'Administration'],
   ['settings.manage', 'Edit settings and permissions', 'Change shift patterns, staffing guides, settings and the permission matrix', 'Administration'],
   ['admin.technical', 'Technical administration', 'Manage user accounts (unlock, deactivate). No access to confidential HR information', 'Administration'],
-  ['staff.self', 'Staff App', 'Own rota, extra shifts, swaps and notifications', 'Staff App'],
+  ['staff.self', 'Staff App', 'Own rota, details, availability, holiday, sickness reporting, documents, extra shifts, swaps and notifications', 'Staff App'],
+  // Stage 2: employee records
+  ['employee.personal', 'See personal details', 'Home address, personal email and emergency contacts, and the record\'s change history', 'People'],
+  ['employee.edit', 'Edit contact details and availability', 'Change contact details, emergency contacts, availability and working pattern for staff based at the home', 'People'],
+  ['employee.manage', 'Add employees and change employment', 'Add employees; change job role, base home, contract, hours, start and leaving dates and employment status', 'People'],
+  ['documents.view', 'See employee documents', 'Open employee documents except those marked HR only (every opening is logged)', 'People'],
+  ['documents.manage', 'Manage employee documents', 'Upload and remove documents, including HR-only documents', 'People'],
+  ['leave.approve', 'Approve holiday', 'Approve or decline holiday requests (the person\'s shifts in those dates become vacant)', 'Absence and cover'],
+  ['leave.entitlement', 'Set holiday entitlements', 'Enter each person\'s holiday entitlement for a leave year', 'Absence and cover'],
+  ['access.manage', 'Manage sign-ins and roles', 'Create individual sign-ins for employees and give or remove Management Website roles', 'Administration'],
+];
+
+/**
+ * Default grants for permissions added after the first release. On an existing database these are applied once,
+ * when the permission is first created, so later changes made in Settings are never overwritten.
+ */
+export const NEW_PERMISSION_GRANTS: Record<string, string[]> = {
+  'employee.personal': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR'],
+  'employee.edit': ['HOME_MANAGER', 'HR'],
+  'employee.manage': ['HR'],
+  'documents.view': ['HOME_MANAGER', 'HR'],
+  'documents.manage': ['HR'],
+  'leave.approve': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR'],
+  'leave.entitlement': ['HR'],
+  'access.manage': ['HR'],
+};
+
+export const DOCUMENT_CATEGORIES = [
+  { code: 'CONTRACT', name: 'Contract and letters', access: 'employee', sort: 1 },
+  { code: 'TRAINING', name: 'Training certificates', access: 'employee', sort: 2 },
+  { code: 'SUPERVISION', name: 'Supervision and appraisal', access: 'employee', sort: 3 },
+  { code: 'IDENTITY', name: 'Identity and right to work', access: 'hr', sort: 4 },
+  { code: 'DBS', name: 'DBS', access: 'hr', sort: 5 },
+  { code: 'OTHER', name: 'Other', access: 'managers', sort: 9 },
 ];
 
 /** Proposed rota permission matrix (D10), held as data and editable in Settings. */
@@ -110,6 +143,9 @@ export const SETTINGS = [
   { key: 'example.overtime_threshold_hours', value: 40, label: 'Overtime label threshold (paid hours a week)', description: 'Extra shifts that take someone above this are labelled overtime; otherwise additional hours.', example: true, note: 'Example, not an Ashmere rule (P3, X8)' },
   { key: 'payroll.cut_off_day', value: 19, label: 'Payroll cut-off day', description: 'Payroll cut-off is the 19th of each month.', example: false, note: 'Confirmed by owner' },
   { key: 'payroll.pay_working_days_after', value: 5, label: 'Pay date (working days after cut-off)', description: 'Pay date is five working days after the 19th, skipping weekends and bank holidays.', example: false, note: 'Confirmed by owner' },
+  { key: 'leave.year_start', value: '01-01', label: 'Leave year starts (MM-DD)', description: 'First day of the holiday year, used to show balances. Entitlements themselves are entered per person by HR.', example: true, note: 'Example, not an Ashmere rule: owner to confirm' },
+  { key: 'notifications.channels', value: 'in_app', label: 'Notification channels', description: 'in_app: notifications appear in the app. in_app_and_push: also queue a phone push (not connected yet; queued pushes are recorded as skipped).', example: true, note: 'In-app only for now (owner, 16 Dec 2026)' },
+  { key: 'documents.max_upload_mb', value: 5, label: 'Largest document upload (MB)', description: 'PDF, PNG or JPEG only.', example: true, note: 'Prototype assumption' },
   { key: 'payroll.bank_holiday_region', value: 'england-and-wales', label: 'Bank holiday calendar', description: 'Calendar used to skip bank holidays when working out the pay date.', example: true, note: 'Assumed England and Wales (P7)' },
 ];
 

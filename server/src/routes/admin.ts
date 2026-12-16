@@ -30,6 +30,9 @@ export async function adminRoutes(app: FastifyInstance) {
       if (typeof prev.value === 'number' && (typeof b.value !== 'number' || !Number.isFinite(b.value) || b.value < 0 || b.value > 400)) throw new HttpError(400, 'Please enter a sensible number.');
       if (key === 'publication.method' && !['A', 'B'].includes(b.value)) throw new HttpError(400, 'Method must be A or B.');
       if (key === 'rota.cross_home_mode' && !['block', 'block_with_override'].includes(b.value)) throw new HttpError(400, 'Not a valid option.');
+      if (key === 'notifications.channels' && !['in_app', 'in_app_and_push'].includes(b.value)) throw new HttpError(400, 'Not a valid option.');
+      if (key === 'leave.year_start' && !/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(String(b.value))) throw new HttpError(400, 'Use MM-DD, for example 04-01 for 1 April.');
+      if (key === 'documents.max_upload_mb' && (b.value < 1 || b.value > 20)) throw new HttpError(400, 'Choose between 1 and 20 MB.');
       await c.query(`UPDATE setting SET value=$2, updated_by=$3, updated_at=now() WHERE key=$1`, [key, JSON.stringify(b.value), u.id]);
       await audit(c, u, { action: 'settings.changed', entityType: 'setting', entityId: key, summary: `Setting "${prev.label}" changed from ${JSON.stringify(prev.value)} to ${JSON.stringify(b.value)}`, before: prev.value, after: b.value, reason: b.reason });
       return { ok: true };

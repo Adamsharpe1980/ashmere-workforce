@@ -22,11 +22,13 @@ export function HomeSwitch() {
 export function Layout() {
   const { me, can, refreshMe } = useApp();
   const nav = useNavigate();
-  const [counts, setCounts] = useState<{ swaps: number; cover: number; help: number }>({ swaps: 0, cover: 0, help: 0 });
+  const [counts, setCounts] = useState<{ swaps: number; cover: number; help: number; leave: number; sick: number }>({ swaps: 0, cover: 0, help: 0, leave: 0, sick: 0 });
   useEffect(() => {
     if (!can('rota.view')) return;
-    const load = () => Promise.all([api<any[]>('/swaps?status=awaiting_manager'), api<any[]>('/cover-requests?status=open'), api<any[]>('/help-requests')])
-      .then(([s, c, h]) => setCounts({ swaps: s.length, cover: c.filter((x) => x.responses.some((r: any) => r.response === 'volunteered')).length, help: h.filter((x) => x.status === 'open').length }))
+    const load = () => Promise.all([api<any[]>('/swaps?status=awaiting_manager'), api<any[]>('/cover-requests?status=open'), api<any[]>('/help-requests'),
+      can('leave.approve') ? api<any[]>('/leave?status=requested') : Promise.resolve([]), can('absence.record') ? api<any[]>('/sickness-reports') : Promise.resolve([])])
+      .then(([s, c, h, l, r]) => setCounts({ swaps: s.length, cover: c.filter((x) => x.responses.some((r: any) => r.response === 'volunteered')).length, help: h.filter((x) => x.status === 'open').length,
+        leave: l.length, sick: r.filter((x) => x.status === 'reported').length }))
       .catch(() => {});
     load();
     const t = setInterval(() => { load(); refreshMe(); }, 30000);
@@ -59,9 +61,10 @@ export function Layout() {
           )}
           {can('rota.view') && (
             <div className="nav-group"><div className="nav-label">Absence and cover</div>
-              {can('absence.record') && <NavLink to="/sickness"><span className="ico">✚</span>Record sickness</NavLink>}
+              {can('absence.record') && <NavLink to="/sickness"><span className="ico">✚</span>Record sickness{counts.sick > 0 && <span className="count">{counts.sick}</span>}</NavLink>}
               <NavLink to="/cover"><span className="ico">⚑</span>Vacancies &amp; cover{counts.cover + counts.help > 0 && <span className="count">{counts.cover + counts.help}</span>}</NavLink>
               <NavLink to="/swaps"><span className="ico">⇄</span>Swap requests{counts.swaps > 0 && <span className="count">{counts.swaps}</span>}</NavLink>
+              {can('leave.approve') && <NavLink to="/holiday"><span className="ico">☀</span>Holiday requests{counts.leave > 0 && <span className="count">{counts.leave}</span>}</NavLink>}
             </div>
           )}
           {(can('callout.manage') || can('payroll.view') || can('employee.view')) && (
@@ -76,7 +79,7 @@ export function Layout() {
             <NavLink to="/settings"><span className="ico">⚙</span>Settings &amp; permissions</NavLink>
             {can('admin.technical') && <NavLink to="/users"><span className="ico">⚿</span>User accounts</NavLink>}
           </div>
-          <div className="sidebar-foot">Ashmere Workforce · rota prototype<br />{BRAND.company}</div>
+          <div className="sidebar-foot">Ashmere Workforce · prototype<br />{BRAND.company}</div>
         </nav>
         <main className="main"><Outlet /></main>
       </div>

@@ -10,7 +10,9 @@ import { now } from '../lib/clock.ts';
 import { loadSettings } from '../lib/settings.ts';
 import { runChecks, type EmpCtx, type TargetShift } from '../rota/checks.ts';
 import { defaultDuties } from '../rota/service.ts';
-import { BANK_HOLIDAYS, DEPARTMENTS, JOB_ROLES, LOCATIONS, PERMISSIONS, ROLE_GROUPS, ROLES, SECTIONS, SETTINGS, SHIFT_TYPES, TEST_PASSWORD } from './reference.ts';
+import { BANK_HOLIDAYS, DEPARTMENTS, JOB_ROLES, LOCATIONS, NEW_PERMISSION_GRANTS, PERMISSIONS, ROLE_GROUPS, ROLES, SECTIONS, SHIFT_TYPES, TEST_PASSWORD } from './reference.ts';
+import { ensureCategoriesAndSettings, grantDefaults } from './ensure-reference.ts';
+import { seedPeople } from './people.ts';
 
 const FIRST = ['Abigail', 'Aidan', 'Bethany', 'Callum', 'Chantelle', 'Darren', 'Eleanor', 'Ethan', 'Faye', 'Gareth', 'Gemma', 'Harriet', 'Imran', 'Isla', 'Jade',
   'Jordan', 'Kayleigh', 'Kieran', 'Lydia', 'Marcus', 'Megan', 'Nathan', 'Olivia', 'Owen', 'Priya', 'Rhys', 'Rosie', 'Ryan', 'Sasha', 'Shannon', 'Tariq', 'Tegan',
@@ -66,7 +68,8 @@ export async function seed(c: pg.PoolClient): Promise<SeedSummary> {
     await c.query(`INSERT INTO app_role VALUES ($1,$2,$3,$4,$5)`, [r.code, r.name, r.description, r.scope, i]);
     for (const p of r.perms) await c.query(`INSERT INTO role_permission VALUES ($1,$2)`, [r.code, p]);
   }
-  for (const s of SETTINGS) await c.query(`INSERT INTO setting (key, value, label, description, is_example, status_note) VALUES ($1,$2,$3,$4,$5,$6)`, [s.key, JSON.stringify(s.value), s.label, s.description, s.example, s.note]);
+  for (const p of Object.keys(NEW_PERMISSION_GRANTS)) await grantDefaults(c, p);
+  await ensureCategoriesAndSettings(c);
   for (const [d, n] of BANK_HOLIDAYS) await c.query(`INSERT INTO bank_holiday VALUES ($1,'england-and-wales',$2)`, [d, n]);
 
   // shift types and staffing guides
@@ -309,6 +312,9 @@ export async function seed(c: pg.PoolClient): Promise<SeedSummary> {
   await co(maint[0], 'COURT', addDays(firstMonday, 1), '21:30', '23:15', 'Boiler pressure loss, heating off on first floor (fictional)', await mgrName('COURT'), true);
   await co(maint[1], 'MANOR', addDays(firstMonday, 5), '07:15', '09:00', 'Front door access control fault (fictional)', 'Night Senior on duty (fictional)', false);
   await co(maint[2], 'LODGE', addDays(today, -2), '19:00', '20:30', 'Lift stuck between floors, engineer attended (fictional)', await mgrName('LODGE'), false);
+
+  // ---------------------------------------------------------------- employee records (stage 2): fictional personal details, holiday, documents
+  await seedPeople(c, { today, hrUser, hrName: 'Riley Pemberton (HR, fictional)', managers, loc, emps });
 
   // Use the shift id sequence so ids are not guessable from counts
   const summary = { employees: emps.length, users: (await one(c, `SELECT count(*)::int AS n FROM user_account`))!.n, shifts: shiftCount, today, monday };

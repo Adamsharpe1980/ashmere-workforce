@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from '../config.ts';
-import { getPool, one, q } from '../db/pool.ts';
+import { getPool, one, q, tx } from '../db/pool.ts';
+import { activate, changePassword } from '../people/accounts.ts';
 import { newToken, sha256, verifyPassword } from '../auth/password.ts';
 import { allPermissions, HttpError } from '../auth/permissions.ts';
 import { audit } from '../lib/audit.ts';
@@ -28,6 +29,8 @@ export async function authRoutes(app: FastifyInstance) {
       throw new HttpError(401, msg);
     };
     if (!u || !u.is_active) return fail();
+    // Not yet activated: the person must set their own password with their setup code first
+    if (u.must_set_password) throw new HttpError(401, 'Email or password not recognised. New to the app? Use "Set up your sign-in" with the code HR gave you.');
     if (u.locked_until && new Date(u.locked_until) > new Date()) throw new HttpError(423, `This account is locked after too many attempts. Try again after ${LOCK_MINUTES} minutes or ask an administrator.`);
     if (!verifyPassword(body.password, u.password_hash)) return fail();
     const token = newToken();
@@ -36,6 +39,17 @@ export async function authRoutes(app: FastifyInstance) {
     await audit(db, { id: u.id, displayName: u.display_name }, { action: 'auth.login', entityType: 'user_account', entityId: u.id, summary: 'Signed in' });
     reply.setCookie(SESSION_COOKIE, token, { path: '/', httpOnly: true, sameSite: 'strict', secure: false, maxAge: config.sessionHours * 3600 });
     return { ok: true };
+  });
+
+  app.post('/auth/activate', async (req) => {
+    const b = z.object({ email: z.string().trim().min(3).max(200), code: z.string().trim().min(4).max(20), password: z.string().min(1).max(200) }).parse(req.body);
+    return activate(getPool(), b);
+  });
+
+  app.post('/auth/password', async (req) => {
+    const u = userOf(req);
+    const b = z.object({ current: z.string().min(1), next: z.string().min(1) }).parse(req.body);
+    return tx((c) => changePassword(c, u, b, sha256(req.cookies[SESSION_COOKIE] ?? '')));
   });
 
   app.post('/auth/logout', async (req, reply) => {
@@ -70,7 +84,7 @@ export async function authRoutes(app: FastifyInstance) {
     if (config.environment === 'test') {
       meta.testAccounts = await q(db, `SELECT ua.email, ua.display_name, string_agg(DISTINCT r.name || COALESCE(' – ' || l.name, ''), ', ') AS roles, min(r.sort_order) AS o
           FROM user_account ua JOIN user_role ur ON ur.user_id=ua.id JOIN app_role r ON r.code=ur.role_code LEFT JOIN location l ON l.id=ur.location_id
-          WHERE ua.email LIKE '%@example.test' GROUP BY ua.id ORDER BY o, ua.display_name`);
+          WHERE ua.email LIKE '%@example.test' AND ua.is_active AND NOT ua.must_set_password GROUP BY ua.id ORDER BY o, ua.display_name`);
       meta.testPasswordHint = TEST_PASSWORD;
     }
     return meta;

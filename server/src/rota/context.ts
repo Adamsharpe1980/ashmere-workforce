@@ -10,13 +10,14 @@ export async function loadEmpCtx(db: Db, employeeIds: number[], fromDate: string
   const from = addDays(fromDate, -8), to = addDays(toDate, 8);
   const emps = await q(db, `
     SELECT e.id, e.first_name || ' ' || e.last_name AS name, e.is_active, e.base_location_id, jr.role_group, jr.name AS job_title,
-           e.contracted_minutes_week, e.contract_type
+           e.contracted_minutes_week, e.contract_type, e.employment_status, e.start_date, e.end_date
     FROM employee e JOIN job_role jr ON jr.id = e.job_role_id WHERE e.id = ANY($1)`, [employeeIds]);
   for (const e of emps) {
     out.set(e.id, {
       id: e.id, name: e.name, isActive: e.is_active, baseLocationId: e.base_location_id, substantiveGroup: e.role_group,
       jobTitle: e.job_title, authorisedGroups: [], authorisedLocationIds: [], contractedMinutesWeek: e.contracted_minutes_week,
       contractType: e.contract_type, restrictions: [], absences: [], shifts: [],
+      employmentStatus: e.employment_status, startDate: e.start_date, endDate: e.end_date, leave: [], availability: [],
     });
   }
   for (const r of await q(db, `SELECT employee_id, role_group FROM employee_authorised_role WHERE employee_id = ANY($1) AND withdrawn_at IS NULL`, [employeeIds])) {
@@ -30,6 +31,12 @@ export async function loadEmpCtx(db: Db, employeeIds: number[], fromDate: string
   }
   for (const r of await q(db, `SELECT employee_id, start_date, end_date FROM absence WHERE employee_id = ANY($1) AND end_date >= $2 AND start_date <= $3`, [employeeIds, from, to])) {
     out.get(r.employee_id)!.absences.push({ startDate: r.start_date, endDate: r.end_date });
+  }
+  for (const r of await q(db, `SELECT employee_id, start_date, end_date FROM leave_request WHERE employee_id = ANY($1) AND status = 'approved' AND end_date >= $2 AND start_date <= $3`, [employeeIds, from, to])) {
+    out.get(r.employee_id)!.leave!.push({ startDate: r.start_date, endDate: r.end_date });
+  }
+  for (const r of await q(db, `SELECT employee_id, weekday, state, earliest, latest FROM availability WHERE employee_id = ANY($1)`, [employeeIds])) {
+    out.get(r.employee_id)!.availability!.push({ weekday: r.weekday, state: r.state, earliest: r.earliest, latest: r.latest });
   }
   for (const r of await q(db, `
     SELECT s.id, s.employee_id, s.location_id, l.name AS location_name, s.shift_date, s.start_at, s.end_at,

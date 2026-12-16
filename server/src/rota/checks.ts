@@ -31,6 +31,14 @@ export interface EmpCtx {
   contractType: 'contracted' | 'bank';
   restrictions: RestrictionCtx[];
   absences: { startDate: string; endDate: string }[];
+  /** Employment (stage 2). Optional so older callers and tests keep working. */
+  employmentStatus?: 'active' | 'not_working' | 'left';
+  startDate?: string | null;
+  endDate?: string | null;
+  /** Approved holiday */
+  leave?: { startDate: string; endDate: string }[];
+  /** Weekly availability the person has given (weekday 1 = Monday) */
+  availability?: { weekday: number; state: 'available' | 'unavailable' | 'limited'; earliest: string | null; latest: string | null }[];
   /** Other shifts held by the employee (any home), excluding the one being checked */
   shifts: ShiftLite[];
 }
@@ -92,6 +100,12 @@ export function runChecks(e: EmpCtx, s: TargetShift, settings: Settings): CheckR
   const add = (code: string, level: CheckLevel, message: string) => out.push({ code, level, message });
 
   if (!e.isActive) add('INACTIVE', 'block', `${e.name} is not an active employee.`);
+  else if (e.employmentStatus === 'not_working') add('NOT_WORKING', 'block', `${e.name} is recorded as temporarily not working.`);
+  if (e.startDate && s.shiftDate < e.startDate) add('NOT_STARTED', 'block', `${e.name} does not start until ${e.startDate}.`);
+  if (e.endDate && s.shiftDate > e.endDate) add('LEFT', 'block', `${e.name}'s last working day is ${e.endDate}.`);
+  if ((e.leave ?? []).some((l) => l.startDate <= s.shiftDate && l.endDate >= s.shiftDate)) {
+    add('ON_LEAVE', 'block', `${e.name} has approved holiday on this date.`);
+  }
 
   // Role held (substantive or authorised)
   if (!employeeGroups(e).includes(s.roleGroup)) {
@@ -143,6 +157,17 @@ export function runChecks(e: EmpCtx, s: TargetShift, settings: Settings): CheckR
       case 'no_duty':
         if (s.dutyTags.includes(r.params.duty)) add('RESTRICTION_DUTY', 'warning', `Restriction: ${r.operationalText}${temp}.`);
         break;
+    }
+  }
+
+  // Availability the person has given: a warning, never a block
+  const av = (e.availability ?? []).find((a) => a.weekday === isoWeekday(s.shiftDate));
+  if (av?.state === 'unavailable') {
+    add('UNAVAILABLE', 'warning', `${e.name} has said they are not available on ${DAY[av.weekday]}s.`);
+  } else if (av?.state === 'limited' && av.earliest && av.latest) {
+    const crosses = s.endTime <= s.startTime;
+    if (crosses || s.startTime < av.earliest || s.endTime > av.latest) {
+      add('UNAVAILABLE', 'warning', `${e.name} has said they are only available ${av.earliest}–${av.latest} on ${DAY[av.weekday]}s.`);
     }
   }
 

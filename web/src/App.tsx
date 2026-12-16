@@ -10,7 +10,10 @@ import { CoverPage } from './pages/Cover';
 import { SwapsPage } from './pages/Swaps';
 import { MaintenancePage } from './pages/Maintenance';
 import { HoursPage } from './pages/Hours';
-import { EmployeesPage, EmployeePage } from './pages/Employees';
+import { EmployeesPage } from './pages/Employees';
+import { EmployeePage } from './pages/EmployeeProfile';
+import { HolidayPage } from './pages/Holiday';
+import { Activate } from './pages/Activate';
 import { PublicationsPage } from './pages/Publications';
 import { AuditPage } from './pages/Audit';
 import { SettingsPage } from './pages/Settings';
@@ -23,9 +26,10 @@ export function App() {
   const { me, loading, can } = useApp();
   const loc = useLocation();
   if (loading) return <Loading />;
+  if (loc.pathname === '/activate') return <Activate />;
   if (!me) return loc.pathname === '/login' ? <Login /> : <Navigate to={`/login?next=${encodeURIComponent(loc.pathname)}`} replace />;
   if (loc.pathname.startsWith('/staff')) return <StaffApp />;
-  const isManager = can('rota.view') || can('admin.technical') || can('settings.manage');
+  const isManager = can('rota.view') || can('admin.technical') || can('settings.manage') || can('employee.view');
   if (!isManager) return <Navigate to="/staff" replace />;
   return (
     <Routes>
@@ -41,6 +45,7 @@ export function App() {
         <Route path="/hours" element={<HoursPage />} />
         <Route path="/employees" element={<EmployeesPage />} />
         <Route path="/employees/:id" element={<EmployeePage />} />
+        <Route path="/holiday" element={<HolidayPage />} />
         <Route path="/publications" element={<PublicationsPage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="/settings" element={<SettingsPage />} />

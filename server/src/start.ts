@@ -3,7 +3,10 @@ import { initPool, getPool, tx, one } from './db/pool.ts';
 import { migrate } from './db/migrate.ts';
 import { startEmbeddedPostgres } from './db/embedded.ts';
 import { seed } from './seed/seed.ts';
+import { ensureReference } from './seed/ensure-reference.ts';
 import { buildApp } from './app.ts';
+import { dispatchPending } from './notify/channels.ts';
+import { applyDueLeavers } from './people/records.ts';
 
 export async function startDatabase() {
   let stop: (() => Promise<void>) | undefined;
@@ -15,6 +18,7 @@ export async function startDatabase() {
   }
   initPool(url);
   await migrate(getPool());
+  await ensureReference(getPool());
   return { url, stop };
 }
 
@@ -28,10 +32,18 @@ async function main() {
   const app = await buildApp();
   await app.listen({ port: config.port, host: config.host });
   console.log(`\n  Ashmere Workforce (TEST - fictional data only) is running at http://localhost:${config.port}\n  Staff App: http://localhost:${config.port}/staff\n  Press Ctrl+C to stop.\n`);
+  // Hand queued notifications to channels other than in-app (none are connected yet; see notify/channels.ts)
+  // and close the records of people whose last working day has passed
+  await applyDueLeavers(getPool());
+  const dispatcher = setInterval(() => {
+    dispatchPending(getPool()).catch(() => {});
+    applyDueLeavers(getPool()).catch(() => {});
+  }, 60_000);
   let stopping = false;
   const shutdown = async () => {
     if (stopping) return;
     stopping = true;
+    clearInterval(dispatcher);
     await app.close();
     await getPool().end().catch(() => {});
     await db.stop?.();

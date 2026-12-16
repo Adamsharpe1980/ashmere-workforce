@@ -11,6 +11,9 @@ export interface Settings {
   payWorkingDaysAfter: number;
   bankHolidayRegion: string;
   crossHomeMode: 'block_with_override' | 'block';
+  leaveYearStart: string;            // MM-DD
+  notificationChannels: 'in_app' | 'in_app_and_push';
+  maxUploadMb: number;
 }
 
 export async function loadSettings(db: Db): Promise<Settings> {
@@ -27,6 +30,9 @@ export async function loadSettings(db: Db): Promise<Settings> {
     payWorkingDaysAfter: g('payroll.pay_working_days_after', 5),
     bankHolidayRegion: g('payroll.bank_holiday_region', 'england-and-wales'),
     crossHomeMode: g('rota.cross_home_mode', 'block_with_override'),
+    leaveYearStart: g('leave.year_start', '01-01'),
+    notificationChannels: g('notifications.channels', 'in_app'),
+    maxUploadMb: g('documents.max_upload_mb', 5),
   };
 }
 

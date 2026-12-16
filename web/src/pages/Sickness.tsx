@@ -5,7 +5,8 @@ import { fmtDate, fmtDateTime } from '../format';
 import type { Shift } from '../types';
 import { HomeSwitch } from '../components/Layout';
 import { ShiftDrawer } from '../components/ShiftDrawer';
-import { ErrorBox, Loading, useLoad } from '../components/ui';
+import { ErrorBox, Loading, Modal, useLoad } from '../components/ui';
+import { addDays } from '../format';
 
 /** The quickest route from a sickness phone call to a cover request. */
 export function SicknessPage() {
@@ -23,6 +24,8 @@ export function SicknessPage() {
   const [open, setOpen] = useState<number | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const reports = useLoad(() => (home ? api<any[]>(`/sickness-reports?location=${home}`) : Promise.resolve([])), [home]);
+  const [handle, setHandle] = useState<{ r: any; record: boolean } | null>(null);
   if (!home) return <Loading />;
   if (!can('absence.record', home)) return <ErrorBox error={{ message: 'You do not have permission to record sickness for this home.' }} />;
   const matches = (emps.data ?? []).filter((e) => e.base_location_id === home && e.name.toLowerCase().includes(search.toLowerCase()) && e.job_code !== 'MAINTENANCE');
@@ -38,6 +41,19 @@ export function SicknessPage() {
   return (
     <>
       <div className="page-head"><div><h1>Record sickness</h1><p>Record the absence; the person's shifts in those dates become vacant straight away, ready for you to find cover.</p></div><HomeSwitch /></div>
+      {(reports.data ?? []).some((r) => r.status === 'reported') && (
+        <div className="card" style={{ borderLeft: '4px solid var(--danger)' }}>
+          <h2>Reported in the Staff App</h2>
+          <p className="small muted">Staff have told you they are sick. Confirm to record the absence and free up their shifts, or close the report if no absence is needed.</p>
+          <table className="t"><thead><tr><th>Employee</th><th>First day off</th><th>Expects to return</th><th>Message</th><th>Reported</th><th /></tr></thead><tbody>
+            {reports.data!.filter((r) => r.status === 'reported').map((r) => (
+              <tr key={r.id}><td><strong>{r.employee}</strong> <span className="muted small">{r.job_title}</span></td><td>{fmtDate(r.first_day)}</td><td>{r.expected_return ? fmtDate(r.expected_return) : 'Not known'}</td>
+                <td className="small">{r.message}</td><td className="small">{fmtDateTime(r.created_at)}</td>
+                <td><div className="row"><button className="btn small urgent" onClick={() => setHandle({ r, record: true })}>Record</button><button className="btn small" onClick={() => setHandle({ r, record: false })}>Close</button></div></td></tr>
+            ))}
+          </tbody></table>
+        </div>
+      )}
       {!result ? (
         <div className="grid2">
           <div className="card">
@@ -78,7 +94,33 @@ export function SicknessPage() {
           </tbody></table>
         ) : <Loading />}
       </div>
+      {handle && <HandleReport r={handle.r} record={handle.record} onClose={() => setHandle(null)} onDone={(res) => { setHandle(null); reports.reload(); list.reload(); if (res) { setResult(res); toast(`Sickness recorded. ${res.vacated.length} shift${res.vacated.length === 1 ? '' : 's'} now vacant.`, 'ok'); } else toast('Report closed.', 'ok'); }} />}
       {open && <ShiftDrawer shiftId={open} onClose={() => setOpen(null)} onChanged={() => {}} />}
     </>
+  );
+}
+
+function HandleReport({ r, record, onClose, onDone }: { r: any; record: boolean; onClose: () => void; onDone: (res: any) => void }) {
+  const [start, setStart] = useState(r.first_day);
+  const [end, setEnd] = useState(r.expected_return ? addDays(r.expected_return, -1) : r.first_day);
+  const [note, setNote] = useState('');
+  const [err, setErr] = useState<unknown>(null);
+  const save = async () => {
+    try {
+      if (record) onDone(await post(`/sickness-reports/${r.id}/record`, { startDate: start, endDate: end, notes: note || 'Reported in the Staff App' }));
+      else { await post(`/sickness-reports/${r.id}/close`, { note }); onDone(null); }
+    } catch (e) { setErr(e); }
+  };
+  return (
+    <Modal title={record ? `Record sickness for ${r.employee}` : `Close ${r.employee}'s report`} onClose={onClose}
+      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className={`btn ${record ? 'urgent' : 'primary'}`} disabled={!record && note.trim().length < 3} onClick={save}>{record ? 'Record sickness and free up shifts' : 'Close report'}</button></>}>
+      <ErrorBox error={err} />
+      {r.message && <p className="small">“{r.message}”</p>}
+      {record ? <div className="form-grid">
+        <label className="field">First day off<input type="date" value={start} onChange={(e) => { setStart(e.target.value); if (end < e.target.value) setEnd(e.target.value); }} /></label>
+        <label className="field">Last day off (expected)<input type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></label>
+      </div> : null}
+      <label className="field">{record ? 'Note for the rota (optional)' : 'Why no absence is being recorded'}<input value={note} onChange={(e) => setNote(e.target.value)} /></label>
+    </Modal>
   );
 }

@@ -8,6 +8,13 @@ import { createHelpRequest, respondToCover } from '../rota/cover.ts';
 import { cancelSwap, colleagueRespond, listSwaps, requestSwap, swapOptions } from '../rota/swaps.ts';
 import { idParam, staffOf, zDate, zId } from './util.ts';
 import { HttpError } from '../auth/permissions.ts';
+import { one } from '../db/pool.ts';
+import { setAvailability, setEmergencyContacts, updateContact } from '../people/records.ts';
+import { cancelLeave, leaveSummary, requestLeave } from '../people/leave.ts';
+import { reportSickness, withdrawSicknessReport } from '../people/sickness.ts';
+import { listDocuments, openDocument } from '../people/documents.ts';
+import { FICTIONAL_RULES } from '../people/fictional.ts';
+import { zAvailability, zContact, zEmergency } from './people.ts';
 
 /** Staff App: staff see their own PUBLISHED shifts only. */
 export async function staffRoutes(app: FastifyInstance) {
@@ -64,5 +71,71 @@ export async function staffRoutes(app: FastifyInstance) {
   app.post('/help', async (req) => {
     const b = z.object({ shiftId: zId, message: z.string().trim().min(3, 'Please say briefly why').max(300) }).parse(req.body);
     return tx((c) => createHelpRequest(c, staffOf(req), b.shiftId, b.message));
+  });
+
+  // ---------------------------------------------------------------- Me: the person's own record only
+  app.get('/profile', async (req) => {
+    const u = staffOf(req);
+    const id = u.employeeId;
+    const e = (await one(db(), `SELECT e.*, jr.name AS job_title, d.name AS department, bl.name AS base_home FROM employee e JOIN job_role jr ON jr.id=e.job_role_id JOIN department d ON d.id=jr.department_id JOIN location bl ON bl.id=e.base_location_id WHERE e.id=$1`, [id]))!;
+    return {
+      employee: {
+        employeeNo: e.employee_no, firstName: e.first_name, lastName: e.last_name, preferredName: e.preferred_name, jobTitle: e.job_title, department: e.department,
+        baseHome: e.base_home, contractType: e.contract_type, contractedMinutesWeek: e.contracted_minutes_week, startDate: e.start_date, endDate: e.end_date, status: e.employment_status,
+        workEmail: e.email, phone: e.phone, personalEmail: e.personal_email, addressLine1: e.address_line1, addressLine2: e.address_line2, town: e.town, postcode: e.postcode,
+      },
+      emergencyContacts: await q(db(), `SELECT name, relationship, phone, alt_phone AS "altPhone" FROM emergency_contact WHERE employee_id=$1 AND removed_at IS NULL ORDER BY priority`, [id]),
+      homes: await q(db(), `SELECT l.name FROM employee_location_authorisation a JOIN location l ON l.id=a.location_id WHERE a.employee_id=$1 AND a.withdrawn_at IS NULL ORDER BY l.sort_order`, [id]),
+      authorisedRoles: await q(db(), `SELECT label FROM employee_authorised_role WHERE employee_id=$1 AND withdrawn_at IS NULL`, [id]),
+      // Operational wording only: confidential reasons are never shown in the Staff App
+      restrictions: await q(db(), `SELECT operational_text, valid_to FROM restriction WHERE employee_id=$1 AND ended_at IS NULL AND (valid_to IS NULL OR valid_to >= $2)`, [id, londonDate(now())]),
+      pattern: await q(db(), `SELECT weekday, start_time, end_time, unpaid_break_minutes FROM fixed_working_pattern WHERE employee_id=$1 ORDER BY weekday`, [id]),
+      availability: await q(db(), `SELECT weekday, state, earliest, latest, note FROM availability WHERE employee_id=$1 ORDER BY weekday`, [id]),
+      fictionalRules: FICTIONAL_RULES,
+    };
+  });
+  app.put('/contact', async (req) => {
+    const u = staffOf(req);
+    // Staff can change their own contact details, not their name, job or work email
+    const b = zContact.parse(req.body);
+    return tx((c) => updateContact(c, u, u.employeeId, b, true));
+  });
+  app.put('/emergency-contacts', async (req) => {
+    const u = staffOf(req);
+    const b = z.object({ contacts: zEmergency }).parse(req.body);
+    return tx((c) => setEmergencyContacts(c, u, u.employeeId, b.contacts, true));
+  });
+  app.put('/availability', async (req) => {
+    const u = staffOf(req);
+    const b = z.object({ days: zAvailability }).parse(req.body);
+    return tx((c) => setAvailability(c, u, u.employeeId, b.days, true));
+  });
+
+  app.get('/leave', async (req) => leaveSummary(db(), staffOf(req).employeeId));
+  app.post('/leave', async (req) => {
+    const u = staffOf(req);
+    const b = z.object({ startDate: zDate, endDate: zDate, minutes: z.number().int().min(1).max(60 * 24 * 60), note: z.string().trim().max(300).optional() }).parse(req.body);
+    return tx((c) => requestLeave(c, u, u.employeeId, b, true));
+  });
+  app.post('/leave/:id/cancel', async (req) => tx((c) => cancelLeave(c, staffOf(req), idParam(req))));
+
+  app.get('/sickness', async (req) => {
+    const u = staffOf(req);
+    return q(db(), `SELECT id, first_day, expected_return, message, status, created_at, handled_at, handled_note FROM sickness_report WHERE employee_id=$1 ORDER BY created_at DESC LIMIT 10`, [u.employeeId]);
+  });
+  app.post('/sickness', async (req) => {
+    const u = staffOf(req);
+    const b = z.object({ firstDay: zDate, expectedReturn: zDate.nullable().optional(), message: z.string().trim().max(300).optional() }).parse(req.body);
+    return tx((c) => reportSickness(c, u, b));
+  });
+  app.post('/sickness/:id/withdraw', async (req) => tx((c) => withdrawSicknessReport(c, staffOf(req), idParam(req))));
+
+  app.get('/documents', async (req) => listDocuments(db(), staffOf(req).employeeId, ['employee']));
+  app.get('/documents/:id/file', async (req, reply) => {
+    const u = staffOf(req);
+    const f = await openDocument(getPool(), u, idParam(req));
+    reply.header('Content-Type', f.mimeType);
+    reply.header('Content-Disposition', `attachment; filename="${f.fileName.replace(/"/g, '')}"`);
+    return reply.send(f.content);
   });
 }

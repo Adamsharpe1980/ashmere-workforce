@@ -127,7 +127,7 @@ describe('Authentication and request safety', () => {
     await login(app, email);
   });
   it('a deactivated account loses its sessions immediately', async () => {
-    const u = await one(db(), `SELECT ua.id, ua.email FROM user_account ua JOIN user_role ur ON ur.user_id=ua.id WHERE ur.role_code='STAFF' AND ua.email <> $1 ORDER BY ua.id DESC LIMIT 1`, [staffEmail]);
+    const u = await one(db(), `SELECT ua.id, ua.email FROM user_account ua JOIN user_role ur ON ur.user_id=ua.id WHERE ur.role_code='STAFF' AND ua.is_active AND NOT ua.must_set_password AND ua.email <> $1 ORDER BY ua.id DESC LIMIT 1`, [staffEmail]);
     const victim = await login(app, u!.email);
     expect(s(await victim.get('/me/shifts'))).toBe(200);
     expect(s(await c.admin.post(`/users/${u!.id}/active`, { active: false, reason: 'Left the organisation (fictional)' }))).toBe(200);

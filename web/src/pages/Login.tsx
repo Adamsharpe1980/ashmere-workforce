@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { post } from '../api';
 import { useApp } from '../app-context';
 import { BRAND } from '../brand';
@@ -28,7 +28,7 @@ export function Login() {
       <TestBanner />
       <div className="login">
         <div className="login-photo" style={{ backgroundImage: `url(${BRAND.welcomePhoto})` }}>
-          <div><h1>Ashmere Workforce</h1><p>Rotas, cover and shift swaps for Sutton Lodge, Sutton Court and Sutton Manor.</p></div>
+          <div><h1>Ashmere Workforce</h1><p>Rotas, cover, shift swaps and employee records for Sutton Lodge, Sutton Court and Sutton Manor.</p></div>
         </div>
         <form className="login-form" onSubmit={submit}>
           <img src={BRAND.logo} alt="Ashmere" />
@@ -37,6 +37,7 @@ export function Login() {
           <label className="field">Email<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
           <label className="field">Password<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
           <button type="submit" className="btn primary sbig" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          <p className="small">New to the app? <Link to="/activate">Set up your sign-in</Link> with the code HR gave you.</p>
           {meta?.testAccounts && (
             <div className="card" style={{ marginTop: 8 }}>
               <h3>Fictional test accounts</h3>
