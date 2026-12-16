@@ -1,0 +1,27 @@
+# Before any real use
+
+This prototype must not hold real staff information. Before a production version:
+
+## Decisions for the owner
+- Approve or change each assumption in [ASSUMPTIONS.md](ASSUMPTIONS.md), especially the horizon method, permissions matrix, overtime and rest values, break and handover pay treatment, and pay period start.
+- Confirm legal working-time, rest and staffing requirements with a qualified adviser. The prototype deliberately contains none.
+- Data protection: a DPIA, retention periods for rota history, absence and audit records, and who may see health-related information.
+
+## Security
+- Hosting in a managed UK or EEA environment with HTTPS, backups, monitoring and point-in-time recovery.
+- Sign-in through Microsoft 365 / Entra ID single sign-on with MFA for managers, HR and Finance. Remove the shared test password and the test account list.
+- Secrets in a vault, not files. Separate test and production environments; production data never in test.
+- Penetration test and accessibility audit (WCAG 2.2 AA).
+- Rate limiting at the edge; secure cookie flag; session review.
+- Field-level encryption or tighter separation for confidential reasons and sickness details.
+
+## Integrations
+- Real staff records from the HR system (not typed in), with leavers deactivated automatically.
+- Payroll export in the format payroll needs, after the cut-off rules are confirmed. No direct payroll connection without sign-off.
+- Push notifications or SMS for urgent cover, with opt-in and quiet hours.
+- The Staff App as an installable app (PWA or native), with offline viewing of the published rota.
+
+## Operational
+- Support model, training for Home Managers, and a rollout plan home by home.
+- Load testing for all homes and staff.
+- Clock-in or timesheet source for actual hours, if wanted.

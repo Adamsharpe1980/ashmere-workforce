@@ -1,0 +1,51 @@
+# Ashmere Workforce: rota prototype
+
+A working prototype of the Ashmere Workforce rota: the **Management Website** rota module and the **Staff App** functions needed to test it, for Sutton Lodge, Sutton Court and Sutton Manor.
+
+> **Test environment. Fictional people and data only.** Do not enter real employee information. Do not deploy to production. Do not connect to payroll. The server refuses to start if `AW_ENV=production`.
+
+This project is independent of the Ashmere Facilities and Compliance project. Only branding assets (logo, colours, typography, photographs) were reused; no code, components, database, authentication, permissions, APIs, logic, infrastructure, dependencies or configuration.
+
+## Run it on a Windows PC
+
+1. Install **Node.js LTS** (version 20.11 or newer) from <https://nodejs.org>. Accept the defaults.
+2. Download this repository (GitHub → **Code** → **Download ZIP**) and unzip it, for example to `Documents\ashmere-workforce`.
+3. Double-click **`start-ashmere-workforce.bat`**.
+   The first run installs the parts it needs (a few minutes), builds the website and loads the fictional organisation. Your browser opens at <http://localhost:4300>.
+4. Sign in with any test account listed on the sign-in page. Every test account uses the password **`Fictional-Test-2026`**.
+
+To stop it, close the black window (or press Ctrl+C in it). Your test data is kept in the `.data` folder and is there next time.
+
+To start again from fresh fictional data, double-click **`reset-test-data.bat`**.
+
+No database installation is needed: the app runs its own private PostgreSQL inside the project folder. It listens only on this computer (`127.0.0.1`).
+
+### Run it from a terminal (any operating system)
+
+```
+npm install
+npm run build
+npm start          # http://localhost:4300   Staff App: http://localhost:4300/staff
+```
+
+`npm run db:reset` reloads the fictional data. `npm run dev` runs the API with a hot-reloading website on <http://localhost:5173>.
+
+## What to try
+
+| Who | Sign in as (see the list on the sign-in page) | Try |
+|---|---|---|
+| Home Manager, Sutton Court | Lydia Fairbrother | Dashboard → **Someone has called in sick** → find cover → send to suitable staff |
+| A care assistant | any "Staff member" | Staff App on a phone-sized window: My rota, Extra shifts, Swaps, Inbox |
+| HR | Riley Pemberton | Staff → restrictions and cross-home authorisation; Settings → permissions |
+| Finance | Jo Whitlock | Hours & pay periods → approve planned v actual differences; call-out payroll review |
+| Technical administrator | Casey Holt | User accounts only |
+
+The Staff App is at `/staff`. Managers who are also employees can open it from the header.
+
+## Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it is built, database and modules
+- [docs/TESTING.md](docs/TESTING.md): automated, integration and end-to-end tests; the 22 scenarios
+- [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): prototype assumptions and example values awaiting confirmation
+- [docs/MAINTENANCE.md](docs/MAINTENANCE.md): changing settings, adding homes and shift patterns, upgrading
+- [docs/PRODUCTION-READINESS.md](docs/PRODUCTION-READINESS.md): what is needed before any real use
