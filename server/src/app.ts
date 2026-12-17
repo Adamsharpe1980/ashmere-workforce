@@ -15,6 +15,7 @@ import { adminRoutes } from './routes/admin.ts';
 import { hrRoutes } from './routes/hr.ts';
 import { peopleMgmtRoutes } from './routes/people-mgmt.ts';
 import { peopleRoutes } from './routes/people.ts';
+import { payrollRoutes } from './routes/payroll.ts';
 
 declare module 'fastify' {
   interface FastifyRequest { user: CurrentUser | null }
@@ -70,6 +71,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   await app.register(peopleRoutes, { prefix: '/api' });
   await app.register(hrRoutes, { prefix: '/api' });
   await app.register(peopleMgmtRoutes, { prefix: '/api' });
+  await app.register(payrollRoutes, { prefix: '/api' });
   app.get('/api/health', async () => ({ ok: true, environment: config.environment }));
 
   // Serve the built web app (Management Website and Staff App)

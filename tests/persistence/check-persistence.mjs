@@ -92,6 +92,19 @@ const pol = await post('/policies', { title: 'Persistence check policy (fictiona
 const polId = pol.ok ? (await pol.json()).id : null;
 const ver = polId && await post(`/policies/${polId}/versions`, { versionLabel: '1', effectiveDate: today, body: 'Placeholder (fictional)', requiresSignoff: true, publish: true });
 check(Boolean(chk?.ok && prob?.ok && ver?.ok), 'Recorded a DBS check and a probation for them, and published a policy version');
+
+// Payroll: a Sage pay element setting and a Head Office payroll approval for the current period
+const metaP = await (await fetch(`${base}/api/meta`)).json();
+const hoId = metaP.locations.find((l) => l.kind === 'head_office').id;
+const periodsP = await (await fetch(`${base}/api/payroll/periods`, { headers: { cookie } })).json();
+const cutP = periodsP.current.cutOff;
+const sageP = await fetch(`${base}/api/payroll/categories/ROTA/sage`, { method: 'PUT', headers: { cookie, 'content-type': 'application/json', 'x-aw-request': '1' }, body: JSON.stringify({ sageReference: 'PERSIST-ROTA', reason: 'Persistence check' }) });
+const apprP = await post(`/payroll/${cutP}/homes/${hoId}/approve`, { comments: 'Persistence check approval (fictional)' });
+check(Boolean(sageP.ok && apprP.ok), 'Set a Sage pay element and approved Head Office payroll hours for the current period');
+async function payrollLooksRight() {
+  const h = await (await fetch(`${base}/api/payroll/${cutP}/homes/${hoId}`, { headers: { cookie } })).json();
+  return h.approval?.comments === 'Persistence check approval (fictional)' && h.categories?.find((c) => c.code === 'ROTA')?.sage_reference === 'PERSIST-ROTA';
+}
 async function peopleMgmtLooksRight() {
   const c = await (await fetch(`${base}/api/people/${newId}/compliance`, { headers: { cookie } })).json();
   const r = await (await fetch(`${base}/api/people/${newId}/reviews`, { headers: { cookie } })).json();
@@ -122,6 +135,7 @@ check(JSON.stringify(audit).includes('Persistence check'), 'After a restart the 
 check(await employeeLooksRight(), 'After a restart the new employee record, contact details, emergency contact and history are still there');
 check(await hrRecordsLookRight(), 'After a restart the absence, its confidential reason, the carry-over and the training record are still there');
 check(await peopleMgmtLooksRight(), 'After a restart the staff check, probation and policy version are still there');
+check(await payrollLooksRight(), 'After a restart the payroll approval and Sage set-up are still there');
 
 // Simulate the window being closed or the PC losing power: no clean shutdown.
 const exited = new Promise((r) => server.once('exit', r));
@@ -132,6 +146,7 @@ check((await settingValue(cookie)) === changed, 'After the app is killed without
 check(await employeeLooksRight(), 'After the app is killed without shutting down, the new employee record is still there');
 check(await hrRecordsLookRight(), 'After the app is killed without shutting down, the HR records are still there');
 check(await peopleMgmtLooksRight(), 'After the app is killed without shutting down, the people management records are still there');
+check(await payrollLooksRight(), 'After the app is killed without shutting down, the payroll approval is still there');
 await stop(server);
 
 reset();

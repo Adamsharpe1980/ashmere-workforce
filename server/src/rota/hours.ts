@@ -8,6 +8,7 @@ import { londonDate, addDays, shiftInstants } from '../lib/time.ts';
 import { now } from '../lib/clock.ts';
 import { HttpError, requirePerm, type CurrentUser } from '../auth/permissions.ts';
 import { getShift } from './service.ts';
+import { assertPeriodOpen } from '../payroll/service.ts';
 
 /**
  * Hours summary for one home over a date range. Planned (published rota) and actual (test actuals) are kept separate;
@@ -64,6 +65,7 @@ export async function payPeriods(db: Db, around: string) {
 export async function enterActual(c: pg.PoolClient, user: CurrentUser, shiftId: number, input: { start: string; end: string; unpaidBreakMinutes: number }) {
   const s = await getShift(c, shiftId);
   requirePerm(user, 'actuals.enter', s.locationId);
+  await assertPeriodOpen(c, s.date, 'This shift');
   if (!s.employeeId) throw new HttpError(400, 'Nobody is on this shift.');
   if (new Date(s.startAt).getTime() > now().getTime()) throw new HttpError(409, 'Actual times can only be entered once the shift has started.');
   const t = shiftInstants(s.date, input.start, input.end);
@@ -83,6 +85,7 @@ export async function enterActual(c: pg.PoolClient, user: CurrentUser, shiftId: 
 export async function decideActual(c: pg.PoolClient, user: CurrentUser, shiftId: number, decision: 'approved' | 'queried', note: string) {
   const s = await getShift(c, shiftId);
   requirePerm(user, 'payroll.review', s.locationId);
+  await assertPeriodOpen(c, s.date, 'This shift');
   const a = await one(c, `SELECT * FROM actual_time WHERE shift_id=$1`, [shiftId]);
   if (!a) throw new HttpError(404, 'No actual times recorded.');
   if (!note.trim()) throw new HttpError(400, 'Please add a note explaining the decision.');

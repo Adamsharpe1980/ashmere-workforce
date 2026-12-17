@@ -15,6 +15,7 @@ import { loadSettings, type Settings } from '../lib/settings.ts';
 import { addDays, londonDate, londonTime, weekStart } from '../lib/time.ts';
 import { notifyEmployee, notifyPermissionHolders } from '../lib/notify.ts';
 import { loadEmployeeRef } from '../people/access.ts';
+import { assertPeriodOpen } from '../payroll/service.ts';
 
 const MIN = 60000;
 const mins = (a: Date | string, b: Date | string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / MIN);
@@ -201,6 +202,10 @@ export async function decideCorrection(c: pg.PoolClient, u: CurrentUser, id: num
   requirePerm(u, 'attendance.review', x.location_id);
   if (x.status !== 'requested') throw new HttpError(409, 'This correction has already been decided.');
   if (!input.approve && !input.note?.trim()) throw new HttpError(400, 'Please give a reason for declining.');
+  if (input.approve) {
+    const d = await one(c, `SELECT COALESCE(a.work_date, s.shift_date) AS d FROM attendance_correction x LEFT JOIN attendance_record a ON a.id=x.attendance_id LEFT JOIN shift s ON s.id=x.shift_id WHERE x.id=$1`, [id]);
+    if (d?.d) await assertPeriodOpen(c, d.d, 'This attendance record');
+  }
   let attendanceId = x.attendance_id as number | null;
   if (input.approve) {
     if (attendanceId) {
@@ -246,6 +251,7 @@ export async function setTimes(c: pg.PoolClient, u: CurrentUser, input: { attend
     const a = await one(c, `SELECT * FROM attendance_record WHERE id=$1 FOR UPDATE`, [input.attendanceId]);
     if (!a) throw new HttpError(404, 'Record not found.');
     requirePerm(u, 'attendance.review', a.location_id);
+    await assertPeriodOpen(c, a.work_date, 'This attendance record');
     before = { clockIn: a.clock_in_at, clockOut: a.clock_out_at };
     await c.query(`UPDATE attendance_record SET clock_in_at=$2, clock_out_at=$3, clock_out_by=CASE WHEN $3::timestamptz IS NULL THEN NULL ELSE $4 END, source='manager',
         exceptions=CASE WHEN $3::timestamptz IS NULL THEN exceptions ELSE array_remove(exceptions, 'missing_clock_out') END, status=CASE WHEN status IN ('approved','queried') THEN 'needs_review' ELSE status END WHERE id=$1`,
@@ -255,6 +261,7 @@ export async function setTimes(c: pg.PoolClient, u: CurrentUser, input: { attend
     const s = await one(c, `SELECT *, (EXTRACT(EPOCH FROM (end_at - start_at))/60)::int - unpaid_break_minutes AS paid FROM shift WHERE id=$1 AND deleted_at IS NULL`, [input.shiftId]);
     if (!s || !s.employee_id) throw new HttpError(404, 'Shift not found or nobody is on it.');
     requirePerm(u, 'attendance.review', s.location_id);
+    await assertPeriodOpen(c, s.shift_date, 'This attendance record');
     if (await one(c, `SELECT 1 FROM attendance_record WHERE shift_id=$1`, [s.id])) throw new HttpError(409, 'This shift already has an attendance record.');
     if (!input.clockOut && await one(c, `SELECT 1 FROM attendance_record WHERE employee_id=$1 AND clock_out_at IS NULL AND left_open_at IS NULL`, [s.employee_id])) throw new HttpError(409, 'This person is already clocked in elsewhere.');
     const r = await one(c, `INSERT INTO attendance_record (employee_id, shift_id, location_id, work_date, clock_in_at, clock_out_at, clock_in_by, clock_out_by, source, planned_start_at, planned_end_at, planned_paid_minutes, unpaid_break_minutes)
@@ -274,6 +281,7 @@ export async function reviewAttendance(c: pg.PoolClient, u: CurrentUser, id: num
   const a = await one(c, `SELECT * FROM attendance_record WHERE id=$1 FOR UPDATE`, [id]);
   if (!a) throw new HttpError(404, 'Record not found.');
   requirePerm(u, 'attendance.review', a.location_id);
+  await assertPeriodOpen(c, a.work_date, 'This attendance record');
   if (!a.clock_out_at) throw new HttpError(409, 'Record the clock-out time before reviewing.');
   if (a.employee_id === u.employeeId) throw new HttpError(403, 'You cannot review your own attendance.');
   const note = input.note?.trim() ?? '';

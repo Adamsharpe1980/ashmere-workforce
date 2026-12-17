@@ -322,3 +322,10 @@ button.kpi { font: inherit; width: 100%; }
 button.kpi.on { outline: 2px solid var(--teal); outline-offset: 1px; }
 .track-bar { height: 8px; border-radius: 4px; background: var(--teal-tint); overflow: hidden; }
 .track-bar > span { display: block; height: 100%; background: var(--leaf); border-radius: 4px; }
+
+/* ---------------------------------------------------------------- payroll */
+.t.inner { margin: 4px 0 6px; background: var(--subtle); }
+.t.inner th, .t.inner td { font-size: .82rem; padding: 4px 8px; }
+.t tr.sel > td { background: var(--teal-tint); }
+.checklist { list-style: none; padding-left: 0; }
+.checklist li { margin: 4px 0; }

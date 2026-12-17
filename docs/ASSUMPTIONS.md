@@ -97,3 +97,7 @@ Owner decisions for this stage are listed in [PEOPLE-MANAGEMENT.md](PEOPLE-MANAG
 ## Training matrix (17 Dec 2026)
 
 The training catalogue, role requirements, course lengths, renewal intervals and hourly rates come from the owner's "Course, Role, Cost" spreadsheet. The interpretations and owner decisions T1 to T10 are in [TRAINING-MATRIX.md](TRAINING-MATRIX.md).
+
+## Payroll (17 Dec 2026)
+
+The payroll period (20th to 19th, cut-off on the 19th, pay date five working days later) is confirmed by the owner. Everything else about payroll that is not in the owner's specification is listed as decisions PY1 to PY13 in [PAYROLL.md](PAYROLL.md#outstanding-owner-decisions). The main ones are the Sage 50 product, the import layout, the pay elements and the payroll reference format, which are needed before the export can be anything other than provisional.

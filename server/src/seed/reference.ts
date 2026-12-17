@@ -117,6 +117,14 @@ export const PERMISSIONS = [
   ['policy.manage', 'Manage policies', 'Add policies and publish new versions for sign-off', 'People management'],
   ['recruitment.view', 'View recruitment', 'See vacancies, candidates and new starter checklists', 'People management'],
   ['recruitment.manage', 'Manage recruitment', 'Add vacancies and candidates, move them through stages, create new starter records', 'People management'],
+  // Payroll: rota approval and export preparation (owner's payroll specification, 17 Dec 2026)
+  ['payroll.approve_home', 'Approve payroll hours for own home', 'Review a home\'s hours for the payroll period, deal with exceptions and approve them', 'Hours and payroll'],
+  ['payroll.approve_any', 'Approve payroll hours for other homes', 'Approve a home\'s payroll hours without being its manager. Not given to anyone by default', 'Hours and payroll'],
+  ['payroll.adjust', 'Add payroll adjustments', 'Add authorised adjustments to hours before a home is approved', 'Hours and payroll'],
+  ['payroll.consolidate', 'Consolidated payroll', 'See every home\'s approved hours, set payroll references, approve Head Office and confirm the period is ready', 'Hours and payroll'],
+  ['payroll.export', 'Generate payroll export', 'Generate, download and confirm the payroll export file, which locks the period', 'Hours and payroll'],
+  ['payroll.override', 'Override payroll export checks', 'Generate an export when approvals or exceptions are outstanding, with a recorded reason', 'Hours and payroll'],
+  ['payroll.correct_locked', 'Correct a locked payroll period', 'Record corrections after a period is locked and generate a revised export', 'Hours and payroll'],
   ['training.view', 'View training', 'See the training matrix, training records, competencies and training reports', 'Training'],
   ['training.manage', 'Manage training', 'Set up courses, competencies and role requirements; record training for staff', 'Training'],
   ['training.verify', 'Verify training evidence', 'Check certificates and evidence and mark training records verified or rejected', 'Training'],
@@ -156,7 +164,24 @@ export const NEW_PERMISSION_GRANTS: Record<string, string[]> = {
   'policy.manage': ['HR', 'TRAINING_LEAD'],
   'recruitment.view': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR'],
   'recruitment.manage': ['HOME_MANAGER', 'HR'],
+  // Payroll defaults are prototype assumptions for the owner to confirm (see docs/PAYROLL.md)
+  'payroll.approve_home': ['HOME_MANAGER'],
+  'payroll.approve_any': [],
+  'payroll.adjust': ['HOME_MANAGER', 'HR', 'FINANCE'],
+  'payroll.consolidate': ['HR', 'FINANCE'],
+  'payroll.export': ['HR', 'FINANCE'],
+  'payroll.override': ['HR', 'FINANCE'],
+  'payroll.correct_locked': ['HR', 'FINANCE'],
 };
+
+/** Pay categories hours are separated into. Examples: the Sage 50 pay element for each is left blank until confirmed. */
+export const PAY_CATEGORIES = [
+  { code: 'ROTA', name: 'Rota hours', description: 'Paid time on published rota shifts (shift length less unpaid breaks).', sort: 1 },
+  { code: 'ADDITIONAL', name: 'Additional hours (agreed)', description: 'Extra time agreed by a manager and added as an adjustment. Never added automatically.', sort: 2 },
+  { code: 'OVERTIME', name: 'Overtime (agreed)', description: 'Overtime agreed by a manager and added as an adjustment. Never added automatically.', sort: 3 },
+  { code: 'CALL_OUT', name: 'Maintenance call-outs', description: 'Call-outs reviewed for payroll in the Maintenance call-outs screen.', sort: 4 },
+  { code: 'HOLIDAY', name: 'Holiday', description: 'Approved holiday hours as entered on the request, shared across the days that fall in the period.', sort: 5 },
+];
 
 export const DOCUMENT_CATEGORIES = [
   { code: 'CONTRACT', name: 'Contract and letters', access: 'employee', sort: 1 },
@@ -236,6 +261,9 @@ export const SETTINGS = [
   { key: 'training.rota_check', value: 'warning', label: 'Training check on the rota', description: 'When a shift has a duty linked to a course or competency (for example Medication administration) and the person has no valid verified record: off, warning (needs a reason) or block.', example: true, note: 'Example: owner to confirm' },
   { key: 'compliance.rota_check', value: 'warning', label: 'Compliance check on the rota', description: 'When someone is put on a shift and a check their role needs (for example DBS or right to work) is missing, expired or not satisfactory: off, warning (needs a reason) or block.', example: true, note: 'Example: owner to confirm' },
   { key: 'reviews.due_soon_days', value: 14, label: 'Reviews and checks "due soon" (days)', description: 'Probation end dates, supervision or appraisal next-due dates and staff check recheck or expiry dates within this many days are shown as due soon. No frequency is assumed: the next date is entered each time.', example: true, note: 'Example: owner to confirm' },
+  { key: 'payroll.export_split_by_home', value: true, label: 'Payroll export: separate hours by home', description: 'true: one line per person, home and pay category. false: one line per person and pay category.', example: true, note: 'Awaiting the Sage 50 set-up (PY5)' },
+  { key: 'payroll.include_holiday_hours', value: true, label: 'Payroll export: include holiday hours', description: 'Whether approved holiday hours are sent as hours, or left for payroll to handle in Sage.', example: true, note: 'Awaiting the Sage 50 set-up (PY4)' },
+  { key: 'payroll.flag_missing_clock_in', value: true, label: 'Payroll: flag shifts with no clock-in', description: 'Flag worked rota shifts with no attendance record as exceptions before approval.', example: true, note: 'Prototype assumption (PY8)' },
   { key: 'payroll.bank_holiday_region', value: 'england-and-wales', label: 'Bank holiday calendar', description: 'Calendar used to skip bank holidays when working out the pay date.', example: true, note: 'Assumed England and Wales (P7)' },
 ];
 

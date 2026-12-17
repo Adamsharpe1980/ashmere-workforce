@@ -90,3 +90,19 @@ Stage 4 reference data, all marked Example: staff check types (DBS, right to wor
 ## Training matrix (17 Dec 2026)
 
 The training catalogue, role requirements, course lengths, renewal intervals and hourly rates come from the owner's "Course, Role, Cost" spreadsheet. The interpretations and owner decisions T1 to T10 are in [TRAINING-MATRIX.md](TRAINING-MATRIX.md).
+
+## Payroll (17 Dec 2026)
+
+Settings → General, all examples:
+
+| Setting | Default | What it does |
+|---|---|---|
+| Payroll export: separate hours by home | On | One export line per person, home and pay category. Off gives one line per person and pay category. |
+| Payroll export: include holiday hours | On | Sends approved holiday hours as hours. Off lists them in the exception report instead. |
+| Payroll: flag shifts with no clock-in | On | Raises an exception for each worked rota shift that has no attendance record. |
+
+On the Payroll screen, All homes and export:
+- the Sage 50 pay element for each pay category (blank until confirmed);
+- payroll references for employees.
+
+There are seven new payroll permissions in Settings → Permissions. See [PAYROLL.md](PAYROLL.md#permissions-defaults-all-changeable-in-settings--permissions).

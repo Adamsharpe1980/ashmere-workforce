@@ -95,10 +95,10 @@ export async function seedPeople(c: pg.PoolClient, o: {
   const extra = async (first: string, last: string, home: string, role: string, minutes: number, start: string, status: string, end: string | null) => {
     const no = (await one(c, `SELECT 'AW-' || lpad((max(substring(employee_no from 4)::int) + 1)::text, 4, '0') AS no FROM employee`))!.no;
     const jr = (await one(c, `SELECT id, name FROM job_role WHERE code=$1`, [role]))!;
-    const r = await one(c, `INSERT INTO employee (employee_no, first_name, last_name, email, phone, base_location_id, job_role_id, contract_type, contracted_minutes_week, start_date, employment_status, end_date, is_active, personal_email, address_line1, town, postcode)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,'contracted',$8,$9,$10,$11,$12,$13,'3 Sample Street','Testby (fictional)','ZZ99 3SS') RETURNING id`,
+    const r = await one(c, `INSERT INTO employee (employee_no, first_name, last_name, email, phone, base_location_id, job_role_id, contract_type, contracted_minutes_week, start_date, employment_status, end_date, is_active, personal_email, address_line1, town, postcode, payroll_reference)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,'contracted',$8,$9,$10,$11,$12,$13,'3 Sample Street','Testby (fictional)','ZZ99 3SS',$14) RETURNING id`,
       [no, first, last, `${first}.${last}@example.test`.toLowerCase(), `07700 900${String(phone++).padStart(3, '0')}`, loc[home], jr.id, minutes, start, status, end, status !== 'left',
-        `${first}.${last}.home@example.com`.toLowerCase()]);
+        `${first}.${last}.home@example.com`.toLowerCase(), start <= today ? `TEST-${no.replace(/\D/g, '')}` : null]);
     await c.query(`INSERT INTO employee_location_authorisation (employee_id, location_id, granted_by, granted_by_name, reason) VALUES ($1,$2,$3,$4,'Base home')`, [r!.id, loc[home], hrUser, hrName]);
     await c.query(`INSERT INTO employment_history (employee_id, effective_date, change_type, summary, recorded_by, recorded_by_name) VALUES ($1,$2,'started',$3,$4,$5)`, [r!.id, start, `Started as ${jr.name}`, hrUser, hrName]);
     return r!.id as number;

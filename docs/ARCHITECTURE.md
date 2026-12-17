@@ -34,7 +34,7 @@ PostgreSQL 18 (embedded in .data/postgres, or any server via DATABASE_URL)
 
 ## Database
 
-73 tables (migrations up to `007_training_matrix.sql`, which adds `training_rate` and course length), created by `db/migrations/001_init.sql` (stage 1), `002_employee_records.sql` (stage 2), `003_hr_programme.sql` and `004_attendance_missed_clock_out.sql` (stage 3) and `005_people_management.sql` (stage 4), applied automatically on start. Stage 4 server code is in `server/src/hr/` (reviews, compliance, policies, recruitment) with routes in `server/src/routes/people-mgmt.ts`; screens in `web/src/pages/hr/People.tsx` and `web/src/staff/People.tsx`. Stage 3 server code is in `server/src/hr/` (attendance, absence, holiday, training) with routes in `server/src/routes/hr.ts`; screens in `web/src/pages/hr/` and `web/src/staff/Hr.tsx`; migrations are tracked in `schema_migration`.
+79 tables (migrations up to `008_payroll.sql`, which adds the payroll tables `payroll_pay_category`, `payroll_period`, `payroll_home_approval`, `payroll_exception_note`, `payroll_adjustment` and `payroll_export`, and `employee.payroll_reference`), created by `db/migrations/001_init.sql` (stage 1), `002_employee_records.sql` (stage 2), `003_hr_programme.sql` and `004_attendance_missed_clock_out.sql` (stage 3) and `005_people_management.sql` (stage 4), applied automatically on start. Stage 4 server code is in `server/src/hr/` (reviews, compliance, policies, recruitment) with routes in `server/src/routes/people-mgmt.ts`; screens in `web/src/pages/hr/People.tsx` and `web/src/staff/People.tsx`. Stage 3 server code is in `server/src/hr/` (attendance, absence, holiday, training) with routes in `server/src/routes/hr.ts`; screens in `web/src/pages/hr/` and `web/src/staff/Hr.tsx`; migrations are tracked in `schema_migration`.
 
 | Area | Tables |
 |---|---|
@@ -62,7 +62,7 @@ PostgreSQL 18 (embedded in .data/postgres, or any server via DATABASE_URL)
 
 ### Screens
 
-Management Website: Dashboard · Weekly rota (visual grid with drag-and-drop, coverage row, vacancies row, add/edit/remove, copy previous week, positions from usual pattern, publish) · Four-week plan · Published versions (snapshot comparison) · Record sickness · Vacancies & cover · Swap requests · Employees and employee record (homes, roles, restrictions) · Maintenance call-outs · Hours & pay periods (planned v actual) · Audit history · Settings & permissions · User accounts · Notifications.
+Management Website: Dashboard · Weekly rota (visual grid with drag-and-drop, coverage row, vacancies row, add/edit/remove, copy previous week, positions from usual pattern, publish) · Four-week plan · Published versions (snapshot comparison) · Record sickness · Vacancies & cover · Swap requests · Employees and employee record (homes, roles, restrictions) · Maintenance call-outs · Hours & pay periods (planned v actual) · Payroll (home review and approval; all homes, export, lock and corrections; see [PAYROLL.md](PAYROLL.md); server code in `server/src/payroll/` and `server/src/routes/payroll.ts`) · Audit history · Settings & permissions · User accounts · Notifications.
 
 Staff App: Home (next shift, alerts) · My rota (published shifts only; request a swap; "I can't work this") · Extra shifts (volunteer or decline) · Swaps (accept, decline, withdraw) · Inbox · Me (My details, My job, Availability, Holiday, Report sickness, Documents, Change password). Set up your sign-in (`/activate`).
 

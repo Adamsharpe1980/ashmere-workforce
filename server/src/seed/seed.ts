@@ -119,9 +119,10 @@ export async function seed(c: pg.PoolClient): Promise<SeedSummary> {
     const [f, l] = nextName();
     const no = `AW-${String(emps.length + 1).padStart(4, '0')}`;
     const email = `${f}.${l}@example.test`.toLowerCase();
-    const r = await one(c, `INSERT INTO employee (employee_no, first_name, last_name, email, phone, base_location_id, job_role_id, contract_type, contracted_minutes_week, start_date)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-      [no, f, l, email, `07700 900${String(emps.length).padStart(3, '0')}`, loc[home], role[s.role].id, s.bank ? 'bank' : 'contracted', s.minutes, startDate]);
+    // payroll_reference: a fictional reference; the real Sage 50 format is not yet confirmed
+    const r = await one(c, `INSERT INTO employee (employee_no, first_name, last_name, email, phone, base_location_id, job_role_id, contract_type, contracted_minutes_week, start_date, payroll_reference)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+      [no, f, l, email, `07700 900${String(emps.length).padStart(3, '0')}`, loc[home], role[s.role].id, s.bank ? 'bank' : 'contracted', s.minutes, startDate, `TEST-${no.replace(/\D/g, '')}`]);
     const id = r!.id as number;
     for (const h of homes) {
       await c.query(`INSERT INTO employee_location_authorisation (employee_id, location_id, granted_by, granted_by_name, granted_at, reason) VALUES ($1,$2,$3,$4,$5,$6)`,

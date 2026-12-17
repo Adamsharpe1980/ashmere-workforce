@@ -49,6 +49,8 @@ npm start          # http://localhost:4300   Staff App: http://localhost:4300/st
 | Recent starter (stage 4) | Harriet Bulwell | Staff App: Home shows a meeting note to read and a policy to sign; Me → Probation and reviews, Policies, My checks |
 | Recruitment administrator | Sam Kettering | Recruitment for Sutton Court and Sutton Lodge only |
 | Finance | Jo Whitlock | Hours & pay periods → approve planned v actual differences; call-out payroll review |
+| Home Manager (payroll) | Lydia Fairbrother (Sutton Court) | **Payroll** → deal with the exceptions (one at a time or **Deal with all**), add an adjustment, then **Approve payroll hours** |
+| HR or Finance (payroll) | Riley Pemberton or Jo Whitlock | **Payroll** → All homes and export: approvals, each employee once, **Confirm ready**, **Generate Sage 50 Payroll Export** (provisional file), **Confirm imported** (locks the period), **Add correction** and a revised export |
 | Technical administrator | Casey Holt | User accounts only |
 
 The Staff App is at `/staff`. Managers who are also employees can open it from the header.
@@ -57,6 +59,7 @@ The Staff App is at `/staff`. Managers who are also employees can open it from t
 
 - [docs/WINDOWS.md](docs/WINDOWS.md): install, launch, reset, update and test on Windows, step by step
 - [docs/CONFIGURABLE-SETTINGS.md](docs/CONFIGURABLE-SETTINGS.md): every configurable and example setting (breaks, staffing levels, working-time warnings)
+- [docs/PAYROLL.md](docs/PAYROLL.md): payroll approval from the rota, exceptions, adjustments, consolidated view, provisional Sage 50 export, lock and corrections; Sage details still needed
 - [docs/PEOPLE-MANAGEMENT.md](docs/PEOPLE-MANAGEMENT.md): stage 4: probation and reviews, staff checks, policies and sign-off, recruitment and new starters: what is built, permissions, database changes and owner decisions
 - [docs/HR-PROGRAMME.md](docs/HR-PROGRAMME.md): stage 3: attendance, absence, holiday and training: what is built, permissions, database changes and owner decisions
 - [docs/EMPLOYEE-RECORDS.md](docs/EMPLOYEE-RECORDS.md): stage 2: what is built, permissions, rota links, notifications, database changes and owner decisions

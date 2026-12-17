@@ -22,7 +22,7 @@ This prototype must not hold real staff information. Before a production version
 
 ## Integrations
 - Real staff records from the HR system (not typed in), with leavers deactivated automatically.
-- Payroll export in the format payroll needs, after the cut-off rules are confirmed. No direct payroll connection without sign-off.
+- Payroll: the approval workflow and a provisional export are built (see PAYROLL.md). Before any live use the Sage 50 import layout, pay elements and payroll reference format must be confirmed, and the workflow independently tested. No direct Sage connection.
 - Push notifications or SMS for urgent cover, with opt-in and quiet hours: add an adapter in `server/src/notify/channels.ts`.
 - The Staff App as an installable app (PWA or native), with offline viewing of the published rota.
 

@@ -9,6 +9,7 @@ import { addDays, daysBetween, londonDate, shiftInstants, weekStart, fmtMinutes 
 import { can, HttpError, requirePerm, type CurrentUser } from '../auth/permissions.ts';
 import { evaluate, runChecks, type CheckResult } from './checks.ts';
 import { loadEmpCtx, loadTargetShift } from './context.ts';
+import { assertPeriodOpen } from '../payroll/service.ts';
 
 export const SHIFT_SELECT = `
   SELECT s.id, s.location_id, l.name AS location_name, s.rota_section, s.shift_type_id, st.code AS shift_code, st.name AS shift_name, st.colour,
@@ -80,6 +81,7 @@ export async function allocate(c: pg.PoolClient, user: CurrentUser, shiftId: num
   const target = await loadTargetShift(c, shiftId);
   if (target.deleted) throw new HttpError(404, 'Shift not found.');
   if (!opts.skipEditCheck) assertEditable(user, target);
+  await assertPeriodOpen(c, target.shiftDate, 'This shift');
   const settings = await loadSettings(c);
   const ctx = (await loadEmpCtx(c, [employeeId], target.shiftDate, target.shiftDate, [shiftId, ...(opts.excludeShiftIds ?? [])])).get(employeeId);
   if (!ctx) throw new HttpError(404, 'Employee not found.');
@@ -114,6 +116,7 @@ export async function unassign(c: pg.PoolClient, user: CurrentUser, shiftId: num
   const before = await getShift(c, shiftId);
   if (!opts.skipEditCheck) assertEditable(user, { ...before, startAt: new Date(before.startAt) });
   if (!before.employeeId) return before;
+  await assertPeriodOpen(c, before.date, 'This shift');
   await c.query(`UPDATE shift SET employee_id = NULL, covering_label = NULL, vacancy_reason = $2, vacated_employee_id = $3,
       changed_after_publish = (status = 'published'), updated_at = now() WHERE id = $1`, [shiftId, vacancyReason, before.employeeId]);
   const after = await getShift(c, shiftId);
@@ -139,6 +142,7 @@ export interface CreateShiftInput {
 
 export async function createShift(c: pg.PoolClient, user: CurrentUser, input: CreateShiftInput) {
   requirePerm(user, 'rota.edit', input.locationId);
+  await assertPeriodOpen(c, input.date, 'This shift');
   let section: string, start: string, end: string, handover = 0, paidBreak = 0, unpaidBreak = 0, typeId: number | null = null;
   const rg = await one(c, `SELECT code, name, rota_section FROM role_group WHERE code = $1`, [input.roleGroup]);
   if (!rg || !rg.rota_section) throw new HttpError(400, 'Unknown role for a rota shift.');
@@ -186,6 +190,7 @@ export function defaultDuties(roleGroup: string): string[] {
 export async function updateShiftTimes(c: pg.PoolClient, user: CurrentUser, id: number, input: { start: string; end: string; unpaidBreakMinutes?: number; paidBreakMinutes?: number; notes?: string; reason?: string; acks?: Record<string, string> }) {
   const before = await getShift(c, id);
   assertEditable(user, { ...before, startAt: new Date(before.startAt) });
+  await assertPeriodOpen(c, before.date, 'This shift');
   const times = shiftInstants(before.date, input.start, input.end);
   if (times.startAt.getTime() < now().getTime()) throw new HttpError(409, 'A shift cannot be moved into the past.');
   await c.query(`UPDATE shift SET start_time=$2, end_time=$3, start_at=$4, end_at=$5, unpaid_break_minutes=COALESCE($6, unpaid_break_minutes),
@@ -215,6 +220,7 @@ export async function updateShiftTimes(c: pg.PoolClient, user: CurrentUser, id: 
 export async function deleteShift(c: pg.PoolClient, user: CurrentUser, id: number, reason: string) {
   const before = await getShift(c, id);
   assertEditable(user, { ...before, startAt: new Date(before.startAt) });
+  await assertPeriodOpen(c, before.date, 'This shift');
   await c.query(`UPDATE shift SET deleted_at = now(), deleted_by = $2 WHERE id = $1`, [id, user.id]);
   await c.query(`UPDATE cover_request SET status = 'cancelled', decided_by = $2, decided_at = now() WHERE shift_id = $1 AND status = 'open'`, [id, user.id]);
   await audit(c, user, { action: 'shift.deleted', entityType: 'shift', entityId: id, locationId: before.locationId,

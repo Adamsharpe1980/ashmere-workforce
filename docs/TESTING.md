@@ -109,3 +109,11 @@ The integration tests pin the clock to 10:00 London time on the day they run, so
 There are 12 integration tests, 3 unit tests and 3 browser tests for the catalogue from the owner's spreadsheet, the tracker, cost permissions, and the Staff App tracker. See [TRAINING-MATRIX.md](TRAINING-MATRIX.md#tests).
 
 The full run is now **259 server tests** (unit and integration) and **31 browser tests**, and all pass.
+
+## Payroll approval and export (17 Dec 2026)
+
+There are 19 integration tests (`tests/integration/payroll.test.ts`), 1 browser test (`tests/e2e/payroll.spec.ts`) and 3 more persistence checks. See [PAYROLL.md](PAYROLL.md#tests).
+
+The browser test approves Sutton Court and generates an override export but does not lock the period, so the later rota scenarios in the same run are not affected. Locking is covered by the integration tests.
+
+The full run is now **278 server tests** (unit and integration), **32 browser tests** and **19 persistence checks**, and all pass. A database created by the previous version was also upgraded on start and checked: the payroll tables, pay categories and fictional payroll references were added, and nothing else changed.

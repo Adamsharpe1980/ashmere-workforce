@@ -1,7 +1,8 @@
 import type { Db } from '../db/pool.ts';
 import { catalogueLoaded, ensureJobRoles, loadTrainingCatalogue } from '../hr/training-catalogue.ts';
 import { one } from '../db/pool.ts';
-import { ABSENCE_TYPES, COMPLIANCE_TYPES, ONBOARDING_TEMPLATE, DOCUMENT_CATEGORIES, NEW_PERMISSION_GRANTS, PERMISSIONS, ROLES, SETTINGS } from './reference.ts';
+import { assignFictionalPayrollReferences } from '../payroll/service.ts';
+import { ABSENCE_TYPES, COMPLIANCE_TYPES, PAY_CATEGORIES, ONBOARDING_TEMPLATE, DOCUMENT_CATEGORIES, NEW_PERMISSION_GRANTS, PERMISSIONS, ROLES, SETTINGS } from './reference.ts';
 
 /**
  * Bring reference data on an existing database up to date after an upgrade: new permissions (with their default
@@ -27,6 +28,8 @@ export async function ensureReference(db: Db) {
   // Training catalogue from the owner's spreadsheet (17 Dec 2026): loaded once into an existing database
   await ensureJobRoles(db);
   if (!(await catalogueLoaded(db))) await loadTrainingCatalogue(db, { id: null, displayName: 'System (upgrade)' });
+  // Payroll (17 Dec 2026): fictional payroll references for an existing fictional database that has none
+  if (!(await one(db, `SELECT 1 FROM employee WHERE payroll_reference IS NOT NULL LIMIT 1`))) await assignFictionalPayrollReferences(db);
 }
 
 export async function grantDefaults(db: Db, permission: string) {
@@ -52,6 +55,9 @@ export async function ensureCategoriesAndSettings(db: Db) {
     for (const t of ONBOARDING_TEMPLATE) {
       await db.query(`INSERT INTO onboarding_template_item (label, kind, ref, before_first_shift, is_example, sort_order) VALUES ($1,$2,$3,$4,true,$5)`, [t.label, t.kind, t.ref, t.beforeFirstShift, t.sort]);
     }
+  }
+  for (const p of PAY_CATEGORIES) {
+    await db.query(`INSERT INTO payroll_pay_category (code, name, description, is_example, sort_order) VALUES ($1,$2,$3,true,$4) ON CONFLICT (code) DO NOTHING`, [p.code, p.name, p.description, p.sort]);
   }
   for (const s of SETTINGS) {
     await db.query(`INSERT INTO setting (key, value, label, description, is_example, status_note) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (key) DO NOTHING`,

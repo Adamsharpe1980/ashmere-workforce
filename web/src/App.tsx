@@ -10,6 +10,7 @@ import { CoverPage } from './pages/Cover';
 import { SwapsPage } from './pages/Swaps';
 import { MaintenancePage } from './pages/Maintenance';
 import { HoursPage } from './pages/Hours';
+import { PayrollPage } from './pages/Payroll';
 import { EmployeesPage } from './pages/Employees';
 import { EmployeePage } from './pages/EmployeeProfile';
 import { HolidayPage } from './pages/Holiday';
@@ -47,6 +48,7 @@ export function App() {
         <Route path="/swaps" element={<SwapsPage />} />
         <Route path="/maintenance" element={<MaintenancePage />} />
         <Route path="/hours" element={<HoursPage />} />
+        <Route path="/payroll" element={<PayrollPage />} />
         <Route path="/employees" element={<EmployeesPage />} />
         <Route path="/employees/:id" element={<EmployeePage />} />
         <Route path="/holiday" element={<HolidayPage />} />

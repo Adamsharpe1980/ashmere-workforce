@@ -91,10 +91,11 @@ export function Layout() {
               {can('recruitment.view') && <NavLink to="/recruitment"><span className="ico">✦</span>Recruitment</NavLink>}
             </div>
           )}
-          {(can('callout.manage') || can('payroll.view') || can('employee.view')) && (
+          {(can('callout.manage') || can('payroll.view') || can('payroll.consolidate') || can('employee.view')) && (
             <div className="nav-group"><div className="nav-label">People and hours</div>
               {can('employee.view') && <NavLink to="/employees"><span className="ico">☺</span>Employees</NavLink>}
               {can('callout.manage') && <NavLink to="/maintenance"><span className="ico">⚒</span>Maintenance call-outs</NavLink>}
+              {(can('payroll.view') || can('payroll.consolidate') || can('payroll.export')) && <NavLink to="/payroll"><span className="ico">£</span>Payroll</NavLink>}
               {can('payroll.view') && <NavLink to="/hours"><span className="ico">◷</span>Hours &amp; pay periods</NavLink>}
             </div>
           )}

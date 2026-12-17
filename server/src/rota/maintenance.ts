@@ -5,6 +5,7 @@ import { audit } from '../lib/audit.ts';
 import { notifyEmployee } from '../lib/notify.ts';
 import { shiftInstants, isoWeekday, fmtMinutes } from '../lib/time.ts';
 import { HttpError, requirePerm, type CurrentUser } from '../auth/permissions.ts';
+import { assertPeriodOpen } from '../payroll/service.ts';
 
 export async function maintenanceStaff(db: Db) {
   const emps = await q(db, `SELECT e.id, e.first_name || ' ' || e.last_name AS name, l.name AS base_home, e.contracted_minutes_week,
@@ -16,6 +17,7 @@ export async function maintenanceStaff(db: Db) {
 
 export async function recordCallOut(c: pg.PoolClient, user: CurrentUser, input: { employeeId: number; locationId: number; date: string; start: string; end: string; reason: string; authorisedByName: string; authorisedByUserId?: number | null }) {
   requirePerm(user, 'callout.manage', input.locationId);
+  await assertPeriodOpen(c, input.date, 'This call-out');
   const emp = await one(c, `SELECT e.id, e.first_name || ' ' || e.last_name AS name, jr.code FROM employee e JOIN job_role jr ON jr.id=e.job_role_id WHERE e.id=$1`, [input.employeeId]);
   if (!emp || emp.code !== 'MAINTENANCE') throw new HttpError(400, 'Call-outs are recorded for maintenance employees.');
   if (!input.reason.trim()) throw new HttpError(400, 'Please give the reason for the call-out.');
@@ -53,6 +55,7 @@ export async function reviewCallOut(c: pg.PoolClient, user: CurrentUser, id: num
   const co = await one(c, `SELECT * FROM call_out WHERE id=$1`, [id]);
   if (!co) throw new HttpError(404, 'Call-out not found.');
   requirePerm(user, 'payroll.review', co.location_id);
+  await assertPeriodOpen(c, co.call_date, 'This call-out');
   await c.query(`UPDATE call_out SET payroll_status=$2, reviewed_by=$3, reviewed_at=now(), review_note=$4 WHERE id=$1`, [id, status, user.id, note]);
   await audit(c, user, { action: `callout.${status}`, entityType: 'call_out', entityId: id, locationId: co.location_id, summary: `Call-out #${id} marked ${status} for payroll`, before: { status: co.payroll_status }, after: { status }, reason: note });
 }

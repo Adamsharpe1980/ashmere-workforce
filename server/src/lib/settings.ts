@@ -25,6 +25,9 @@ export interface Settings {
   trainingRotaCheck: 'off' | 'warning' | 'block';
   complianceRotaCheck: 'off' | 'warning' | 'block';
   reviewsDueSoonDays: number;
+  payrollSplitByHome: boolean;
+  payrollIncludeHoliday: boolean;
+  payrollFlagMissingClockIn: boolean;
 }
 
 export async function loadSettings(db: Db): Promise<Settings> {
@@ -55,6 +58,9 @@ export async function loadSettings(db: Db): Promise<Settings> {
     trainingRotaCheck: g('training.rota_check', 'warning'),
     complianceRotaCheck: g('compliance.rota_check', 'warning'),
     reviewsDueSoonDays: g('reviews.due_soon_days', 14),
+    payrollSplitByHome: g('payroll.export_split_by_home', true),
+    payrollIncludeHoliday: g('payroll.include_holiday_hours', true),
+    payrollFlagMissingClockIn: g('payroll.flag_missing_clock_in', true),
   };
 }
 
