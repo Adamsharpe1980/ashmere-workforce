@@ -1,4 +1,5 @@
 import type { Db } from '../db/pool.ts';
+import { catalogueLoaded, ensureJobRoles, loadTrainingCatalogue } from '../hr/training-catalogue.ts';
 import { one } from '../db/pool.ts';
 import { ABSENCE_TYPES, COMPLIANCE_TYPES, ONBOARDING_TEMPLATE, DOCUMENT_CATEGORIES, NEW_PERMISSION_GRANTS, PERMISSIONS, ROLES, SETTINGS } from './reference.ts';
 
@@ -23,6 +24,9 @@ export async function ensureReference(db: Db) {
   }
   for (const r of ROLES) await db.query(`UPDATE app_role SET description=$2 WHERE code=$1`, [r.code, r.description]);
   await ensureCategoriesAndSettings(db);
+  // Training catalogue from the owner's spreadsheet (17 Dec 2026): loaded once into an existing database
+  await ensureJobRoles(db);
+  if (!(await catalogueLoaded(db))) await loadTrainingCatalogue(db, { id: null, displayName: 'System (upgrade)' });
 }
 
 export async function grantDefaults(db: Db, permission: string) {

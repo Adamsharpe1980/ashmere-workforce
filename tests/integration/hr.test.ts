@@ -42,6 +42,10 @@ async function staffWithShift(where = `true`, loc = COURT) {
   used.add(r.employee_id);
   return { shift: r, emp: r.employee_id as number, client: await login(app, await emailOfEmployee(r.employee_id)) };
 }
+function plusMonths(date: string, months: number) {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + months, d)).toISOString().slice(0, 10);
+}
 const at = (d: Date, mins: number) => setNowForTests(new Date(d.getTime() + mins * 60000));
 
 // ---------------------------------------------------------------------------------------------- attendance
@@ -187,7 +191,8 @@ describe('Absence: sickness from the Staff App, cover, return-to-work and confid
   });
 
   it('keeps the sickness reason and medical documents for HR only, and records that HR opened them', async () => {
-    const emp = (await one(db(), `SELECT id FROM employee WHERE base_location_id=$1 AND employment_status='active' ORDER BY id DESC LIMIT 1 OFFSET 3`, [COURT]))!.id;
+    const emp = (await one(db(), `SELECT e.id FROM employee e WHERE e.base_location_id=$1 AND e.employment_status='active'
+        AND NOT EXISTS (SELECT 1 FROM employee_location_authorisation a WHERE a.employee_id=e.id AND a.location_id<>$1 AND a.withdrawn_at IS NULL) ORDER BY e.id DESC LIMIT 1 OFFSET 3`, [COURT]))!.id;
     const r = await c.managerCourt.post('/absence-records', { employeeId: emp, kind: 'sickness', startDate: addDays(today(), 60), endDate: addDays(today(), 61), notes: 'Phoned in', confidentialDetail: 'Fictional: back injury' });
     expect(s(r)).toBe(200);
     const id = r.body.absenceId;
@@ -365,7 +370,8 @@ describe('Training and competency', () => {
     const mine = (await client.get('/me/training')).body;
     const cell = mine.courses.find((x: any) => x.id === fire);
     expect(cell.state).toBe('valid');
-    expect(cell.expiresOn).toBe(addDays(today(), 300));
+    // Fire Awareness renews every 12 months (owner's sheet), so the expiry comes from the completion date, not the form
+    expect(cell.expiresOn).toBe(plusMonths(addDays(today(), -3), 12));
     const rec = (await one(db(), `SELECT verified_by_name, verified_at FROM training_record WHERE id=$1`, [r.body.id]))!;
     expect(rec.verified_by_name).toMatch(/Morgan Ashby/);
     expect(rec.verified_at).toBeTruthy();
@@ -381,21 +387,24 @@ describe('Training and competency', () => {
     expect((await notificationsFor(await emailOfEmployee(emp))).some((n) => n.kind?.startsWith('training'))).toBe(true);
   });
 
-  it('uses no renewal interval until one is set; setting one needs a reason and then works out the expiry', async () => {
-    const mh = await courseId('MH');
+  it('takes renewal intervals from the owner\'s sheet; a course done once has none; changing one needs a reason and then works out the expiry', async () => {
+    const cert = await courseId('CARE_CERTIFICATE');
     const cat = (await c.lead.get('/training/catalogue')).body;
-    expect(cat.courses.every((x: any) => x.renewal_months === null)).toBe(true);
-    const course = cat.courses.find((x: any) => x.id === mh);
+    expect(cat.courses.find((x: any) => x.code === 'MH').renewal_months).toBe(12);
+    expect(cat.courses.find((x: any) => x.code === 'END_OF_LIFE_CARE').renewal_months).toBe(24);
+    expect(cat.courses.find((x: any) => x.code === 'BED_RAILS').renewal_months).toBe(36);
+    const course = cat.courses.find((x: any) => x.id === cert);
+    expect(course.renewal_months).toBeNull();
     const body = { name: course.name, renewalMonths: 12, evidenceRequired: true };
-    expect(s(await c.managerCourt.put(`/training/courses/${mh}`, { ...body, reason: 'x' }))).toBe(403);
-    expect(s(await c.lead.put(`/training/courses/${mh}`, body))).toBe(400);
-    expect(s(await c.lead.put(`/training/courses/${mh}`, { ...body, reason: 'Test only (fictional)' }))).toBe(200);
+    expect(s(await c.managerCourt.put(`/training/courses/${cert}`, { ...body, reason: 'x' }))).toBe(403);
+    expect(s(await c.lead.put(`/training/courses/${cert}`, body))).toBe(400);
+    expect(s(await c.lead.put(`/training/courses/${cert}`, { ...body, reason: 'Test only (fictional)' }))).toBe(200);
     const { emp } = await staffWithShift();
-    const r = await c.hr.post('/training/records', { employeeId: emp, courseId: mh, completedOn: '2026-01-15', certificate: pdf(), verifyNow: true });
+    const r = await c.hr.post('/training/records', { employeeId: emp, courseId: cert, completedOn: '2026-01-15', certificate: pdf(), verifyNow: true });
     expect(s(r)).toBe(200);
     expect(r.body.expiresOn).toBe('2027-01-15');
-    expect((await auditFor('training.course_changed', mh)).length).toBeGreaterThanOrEqual(1);
-    await c.lead.put(`/training/courses/${mh}`, { ...body, renewalMonths: null, reason: 'Restore (test)' });
+    expect((await auditFor('training.course_changed', cert)).length).toBeGreaterThanOrEqual(1);
+    await c.lead.put(`/training/courses/${cert}`, { ...body, renewalMonths: null, reason: 'Restore (test)' });
   });
 
   it('warns on the rota when someone without valid medication training is given a medication duty; the setting can block or turn it off', async () => {
@@ -425,7 +434,8 @@ describe('Training and competency', () => {
     expect(s(await c.managerCourt.post('/training/assessments', { employeeId: mgrEmp, competencyId: comp, assessedOn: today(), outcome: 'competent' }))).toBe(403);
     const rep = (await c.lead.get(`/training/report?location=${COURT}`)).body;
     expect(rep.competencyGaps.some((g: any) => g.state === 'not_yet_competent')).toBe(true);
-    expect(rep.byCourse.every((x: any) => x.renewal === 'Not set')).toBe(true);
+    expect(rep.byCourse.find((x: any) => x.course === 'Moving & Handling').renewal).toBe('12 months');
+    expect(rep.byCourse.find((x: any) => x.course === 'Care Certificate').renewal).toBe('Not set');
   });
 
   it('the profile training tab uses the one employee record across homes', async () => {

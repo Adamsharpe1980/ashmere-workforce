@@ -7,7 +7,7 @@ import { decideCorrection, listAttendance, reviewAttendance, setTimes } from '..
 import { absenceReport, absenceTypes, addAbsenceDocument, cancelAbsence, changeAbsenceDates, getAbsence, listAbsences, recordAbsence, recordReturn, saveReturnToWork } from '../hr/absence.ts';
 import { entitlementList, holidayCalendar, leaveChecks } from '../hr/holiday.ts';
 import { decideLeaveCancellation, setCarryOver } from '../people/leave.ts';
-import { addTrainingRecord, assessCompetency, catalogue, employeeTraining, saveCompetency, saveCourse, setRequirement, trainingMatrix, trainingReport, verificationQueue, verifyTrainingRecord } from '../hr/training.ts';
+import { addTrainingRecord, assessCompetency, catalogue, employeeTraining, saveCompetency, saveCourse, saveTrainingRate, setJobRoleRate, setRequirement, trainingMatrix, trainingRates, trainingTracker, trainingReport, verificationQueue, verifyTrainingRecord } from '../hr/training.ts';
 import { loadEmployeeRef, canOnEmployee } from '../people/access.ts';
 import { idParam, userOf, zDate, zId } from './util.ts';
 
@@ -102,9 +102,23 @@ export async function hrRoutes(app: FastifyInstance) {
     const qy = z.object({ location: zId.optional() }).parse(req.query);
     return trainingReport(db(), userOf(req), { locationId: qy.location });
   });
+  app.get('/training/tracker', async (req) => {
+    const qy = z.object({ location: zId.optional(), jobRole: zId.optional(), months: z.coerce.number().int().min(1).max(36).optional() }).parse(req.query);
+    return trainingTracker(db(), userOf(req), { locationId: qy.location, jobRoleId: qy.jobRole, months: qy.months });
+  });
+  app.get('/training/rates', async (req) => trainingRates(db(), userOf(req)));
+  app.put('/training/rates/:code', async (req) => {
+    const code = z.string().regex(/^[A-Z0-9_]{1,40}$/).parse((req.params as any).code);
+    const b = z.object({ hourlyRate: z.number().min(0).max(500).nullable(), reason: z.string().trim().max(300) }).parse(req.body);
+    return tx((c) => saveTrainingRate(c, userOf(req), code, b));
+  });
+  app.put('/training/job-roles/:id/rate', async (req) => {
+    const b = z.object({ rateCode: z.string().max(40).nullable(), reason: z.string().trim().max(300).default('') }).parse(req.body);
+    return tx((c) => setJobRoleRate(c, userOf(req), idParam(req), b));
+  });
   app.get('/training/verification', async (req) => verificationQueue(db(), userOf(req)));
   const zCourse = z.object({ name: z.string().trim().min(2).max(120), code: z.string().trim().max(30).optional(), description: z.string().max(500).optional(), category: z.string().max(60).optional(),
-    delivery: z.enum(['not_set', 'classroom', 'online', 'practical', 'mixed']).optional(), renewalMonths: z.number().int().min(1).max(120).nullable(), evidenceRequired: z.boolean(), dutyTag: z.string().max(60).nullable().optional(),
+    delivery: z.enum(['not_set', 'classroom', 'online', 'practical', 'mixed']).optional(), renewalMonths: z.number().int().min(1).max(120).nullable(), durationMinutes: z.number().int().min(1).max(6000).nullable().optional(), evidenceRequired: z.boolean(), dutyTag: z.string().max(60).nullable().optional(),
     active: z.boolean().optional(), reason: z.string().max(300).optional(), approveExample: z.boolean().optional() });
   app.post('/training/courses', async (req) => tx((c) => saveCourse(c, userOf(req), null, zCourse.parse(req.body))));
   app.put('/training/courses/:id', async (req) => tx((c) => saveCourse(c, userOf(req), idParam(req), zCourse.parse(req.body))));

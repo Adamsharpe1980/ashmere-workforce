@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, post, put, qs } from '../../api';
 import { useApp } from '../../app-context';
-import { fmtDate, fmtDateTime } from '../../format';
+import { addDays, fmtDate, fmtDateTime } from '../../format';
 import { Empty, ErrorBox, ExamplePill, Loading, Modal, useLoad } from '../../components/ui';
 import { HomeFilter, TRAINING_STATE, readBase64, useDefaultHome } from './common';
 import { ApproveExample } from './People';
@@ -13,17 +13,18 @@ const DELIVERY: Record<string, string> = { not_set: 'Not set', classroom: 'Class
 /** Training matrix and competency: role-based requirements, verified records, competency assessments and reports. */
 export function TrainingPage() {
   const { can } = useApp();
-  const [tab, setTab] = useState<'matrix' | 'verify' | 'report' | 'setup'>('matrix');
+  const [tab, setTab] = useState<'matrix' | 'tracker' | 'verify' | 'report' | 'setup'>('matrix');
   const [loc, setLoc] = useState<number | null>(useDefaultHome('training.view'));
   const queue = useLoad(() => can('training.verify') ? api<any[]>('/training/verification') : Promise.resolve([]), [tab]);
-  const tabs: [typeof tab, string][] = [['matrix', 'Training matrix'], ...(can('training.verify') ? [['verify', `Certificates to check${queue.data?.length ? ` (${queue.data.length})` : ''}`]] as [typeof tab, string][] : []), ['report', 'HR and quality report'], ['setup', 'Courses & competencies']];
+  const tabs: [typeof tab, string][] = [['matrix', 'Training matrix'], ['tracker', 'Training tracker'], ...(can('training.verify') ? [['verify', `Certificates to check${queue.data?.length ? ` (${queue.data.length})` : ''}`]] as [typeof tab, string][] : []), ['report', 'HR and quality report'], ['setup', 'Courses & competencies']];
   return (
     <>
-      <div className="page-head"><div><h1>Training and competency</h1><p>What each role needs, who holds it, and what is missing or out of date. Courses, requirements and competencies here are examples until Ashmere confirms them; no renewal interval is assumed.</p></div></div>
+      <div className="page-head"><div><h1>Training and competency</h1><p>What each role needs, who holds it, what is missing or out of date, and what is coming up. Courses, role requirements, course lengths and renewal intervals come from Ashmere's "Course, Role, Cost" spreadsheet (17 Dec 2026) and can be changed under Courses &amp; competencies. Competencies are still examples.</p></div></div>
       <div className="tabs" role="tablist">{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab !== 'setup' && tab !== 'verify' && <div className="rota-toolbar"><HomeFilter value={loc} onChange={setLoc} perm="training.view" /></div>}
       {tab === 'matrix' && <Matrix loc={loc} />}
       {tab === 'verify' && <Verify rows={queue.data} error={queue.error} reload={queue.reload} />}
+      {tab === 'tracker' && <Tracker loc={loc} />}
       {tab === 'report' && <Report loc={loc} />}
       {tab === 'setup' && <Setup />}
     </>
@@ -35,11 +36,19 @@ function Matrix({ loc }: { loc: number | null }) {
   const [jobRole, setJobRole] = useState<number | null>(null);
   const [search, setSearch] = useState('');
   const [gapsOnly, setGapsOnly] = useState(false);
+  const [category, setCategory] = useState('');
+  const [group, setGroup] = useState('');
   const { data, error } = useLoad(() => api<any>(`/training/matrix?${qs({ location: loc, jobRole })}`), [loc, jobRole]);
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Loading />;
   const bad = (s: string) => ['expired', 'missing', 'rejected', 'not_yet_competent', 'not_assessed', 'due_soon', 'awaiting_verification', 'review_due'].includes(s);
-  const rows = data.rows.filter((r: any) => (!search || r.name.toLowerCase().includes(search.toLowerCase())) && (!gapsOnly || r.cells.some((c: any) => bad(c.state)) || r.competencies.some((c: any) => bad(c.state))));
+  const shown = new Set(data.courses.filter((c: any) => !category || c.category === category).map((c: any) => c.id));
+  const courses = data.courses.filter((c: any) => shown.has(c.id));
+  const comps = category ? [] : data.competencies;
+  const rows = data.rows.filter((r: any) => (!search || r.name.toLowerCase().includes(search.toLowerCase())) && (!group || r.training_group === group)
+    && (!gapsOnly || r.cells.some((c: any) => shown.has(c.courseId) && bad(c.state)) || comps.some((k: any) => r.competencies.some((c: any) => c.competencyId === k.id && bad(c.state)))));
+  const categories = [...new Set(data.courses.map((c: any) => c.category))] as string[];
+  const groups = [...new Set(data.rows.map((r: any) => r.training_group).filter(Boolean))] as string[];
   return (
     <>
       <div className="kpis">
@@ -52,6 +61,8 @@ function Matrix({ loc }: { loc: number | null }) {
       </div>
       <div className="rota-toolbar">
         <select aria-label="Job role" value={jobRole ?? ''} onChange={(e) => setJobRole(e.target.value ? Number(e.target.value) : null)}><option value="">All job roles</option>{(meta?.jobRoles ?? []).map((j: any) => <option key={j.id} value={j.id}>{j.name}</option>)}</select>
+        <select aria-label="Role group" value={group} onChange={(e) => setGroup(e.target.value)}><option value="">All role groups</option>{groups.map((g) => <option key={g} value={g}>{g}</option>)}</select>
+        <select aria-label="Course group" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">All courses ({data.courses.length})</option>{categories.map((c) => <option key={c} value={c}>{c}</option>)}</select>
         <input aria-label="Search" placeholder="Search employee" value={search} onChange={(e) => setSearch(e.target.value)} />
         <label className="row small"><input type="checkbox" checked={gapsOnly} onChange={(e) => setGapsOnly(e.target.checked)} /> Only people with something to do</label>
       </div>
@@ -59,17 +70,17 @@ function Matrix({ loc }: { loc: number | null }) {
         <div className="legend">{['valid', 'due_soon', 'expired', 'missing', 'awaiting_verification', 'not_required'].map((s) => <span key={s}><span className={`mc ${s}`}>{SHORT[s]}</span> {TRAINING_STATE[s][0]}</span>)}</div>
         <div className="matrix-wrap">
           <table className="matrix" data-testid="training-matrix"><thead><tr><th className="name">Employee</th>
-            {data.courses.map((c: any) => <th key={`c${c.id}`} className="rot" title={c.renewal_months ? `Renew every ${c.renewal_months} months` : 'Renewal interval not set'}><div>{c.name}</div></th>)}
-            {data.competencies.map((c: any) => <th key={`k${c.id}`} className="rot" style={{ background: 'var(--teal-tint)' }}><div>{c.name}</div></th>)}
+            {courses.map((c: any) => <th key={`c${c.id}`} className="rot" title={`${c.renewal_months ? `Renew every ${c.renewal_months} months` : 'Once (no renewal)'}${c.duration_minutes ? `, ${c.duration_minutes} minutes` : ''}`}><div>{c.name}</div></th>)}
+            {comps.map((c: any) => <th key={`k${c.id}`} className="rot" style={{ background: 'var(--teal-tint)' }}><div>{c.name}</div></th>)}
           </tr></thead>
             <tbody>{rows.length === 0 ? <tr><td className="name">No one matches.</td></tr> : rows.map((r: any) => (
               <tr key={r.id}><td className="name"><Link to={`/employees/${r.id}?tab=training`}>{r.name}</Link><div className="tiny muted">{r.job_title} · {r.base_home}</div></td>
-                {r.cells.map((c: any) => <td key={c.courseId} className="cell" title={`${TRAINING_STATE[c.state]?.[0] ?? c.state}${c.completedOn ? `, completed ${fmtDate(c.completedOn, { year: true })}` : ''}${c.expiresOn ? `, expires ${fmtDate(c.expiresOn, { year: true })}` : ''}${c.level === 'recommended' ? ' (recommended)' : ''}`}><span className={`mc ${c.state}`}>{SHORT[c.state] ?? '?'}</span></td>)}
-                {r.competencies.map((c: any) => <td key={`k${c.competencyId}`} className="cell" title={`${TRAINING_STATE[c.state]?.[0] ?? c.state}${c.assessedOn ? `, assessed ${fmtDate(c.assessedOn, { year: true })}` : ''}`}><span className={`mc ${c.state}`}>{SHORT[c.state] ?? '?'}</span></td>)}
+                {r.cells.filter((c: any) => shown.has(c.courseId)).map((c: any) => <td key={c.courseId} className="cell" title={`${TRAINING_STATE[c.state]?.[0] ?? c.state}${c.completedOn ? `, completed ${fmtDate(c.completedOn, { year: true })}` : ''}${c.expiresOn ? `, expires ${fmtDate(c.expiresOn, { year: true })}` : ''}${c.level === 'recommended' ? ' (recommended)' : ''}`}><span className={`mc ${c.state}`}>{SHORT[c.state] ?? '?'}</span></td>)}
+                {r.competencies.filter((c: any) => comps.some((k: any) => k.id === c.competencyId)).map((c: any) => <td key={`k${c.competencyId}`} className="cell" title={`${TRAINING_STATE[c.state]?.[0] ?? c.state}${c.assessedOn ? `, assessed ${fmtDate(c.assessedOn, { year: true })}` : ''}`}><span className={`mc ${c.state}`}>{SHORT[c.state] ?? '?'}</span></td>)}
               </tr>
             ))}</tbody></table>
         </div>
-        <p className="tiny muted">{rows.length} people shown. Hover a cell for dates. Only verified records count as valid. Expiry dates come from the certificate unless Ashmere sets a renewal interval for the course.</p>
+        <p className="tiny muted">{rows.length} people shown. Hover a cell for dates. Only verified records count as valid. A record's expiry is its completion date plus the course's renewal interval; courses done once (such as the Care Certificate) do not expire.</p>
       </div>
     </>
   );
@@ -144,6 +155,139 @@ function Report({ loc }: { loc: number | null }) {
   );
 }
 
+const money = (n: number | null | undefined) => n == null ? '—' : `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const hours = (m: number) => `${(m / 60).toLocaleString('en-GB', { maximumFractionDigits: 1 })} h`;
+const monthName = (k: string) => k === 'overdue' ? 'Overdue now' : new Date(`${k}-01T12:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+
+/** Training tracker: what is overdue, waiting for a check and falling due, with course time and (with permission) estimated cost. */
+function Tracker({ loc }: { loc: number | null }) {
+  const { meta } = useApp();
+  const [jobRole, setJobRole] = useState<number | null>(null);
+  const [months, setMonths] = useState(12);
+  const [show, setShow] = useState<'overdue' | 'next30' | 'horizon' | 'awaiting' | 'all'>('overdue');
+  const [search, setSearch] = useState('');
+  const [limit, setLimit] = useState(50);
+  const { data, error } = useLoad(() => api<any>(`/training/tracker?${qs({ location: loc, jobRole, months })}`), [loc, jobRole, months]);
+  if (error) return <ErrorBox error={error} />;
+  if (!data) return <Loading />;
+  const t = data.totals;
+  const in30 = (x: any) => !x.overdue && x.state !== 'awaiting_verification' && x.dueOn <= addDays(data.date, 30);
+  const items = data.items.filter((x: any) => (show === 'all' || (show === 'overdue' ? x.overdue : show === 'awaiting' ? x.state === 'awaiting_verification' : show === 'next30' ? in30(x) : !x.overdue && x.state !== 'awaiting_verification'))
+    && (!search || `${x.employee} ${x.course}`.toLowerCase().includes(search.toLowerCase())));
+  const maxCount = Math.max(1, ...data.byMonth.map((m: any) => m.count));
+  const csv = () => {
+    const head = ['Employee', 'Home', 'Job role', 'Course', 'Status', 'Due', 'Minutes', ...(data.showCost ? ['Hourly rate', 'Estimated cost'] : [])];
+    const lines = [head, ...items.map((x: any) => [x.employee, x.home, x.jobTitle, x.course, x.overdue ? `Overdue (${TRAINING_STATE[x.state]?.[0]})` : TRAINING_STATE[x.state]?.[0] ?? x.state, x.dueOn, x.minutes ?? '', ...(data.showCost ? [x.hourlyRate ?? '', x.cost ?? ''] : [])])];
+    const blob = new Blob([lines.map((l) => l.map((v: any) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `training-tracker-${data.date}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  };
+  const Kpi = ({ k, cls, label, v }: { k: typeof show; cls: string; label: string; v: any }) => (
+    <button className={`kpi ${cls}${show === k ? ' on' : ''}`} style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => { setShow(k); setLimit(50); }} aria-pressed={show === k}>
+      <div className="v">{v.count ?? v}</div><div className="l">{label}</div>
+      {v.minutes != null && <div className="tiny muted">{hours(v.minutes)}{data.showCost ? ` · ${money(v.cost)}` : ''}</div>}
+    </button>
+  );
+  return (
+    <>
+      <div className="rota-toolbar">
+        <select aria-label="Job role" value={jobRole ?? ''} onChange={(e) => setJobRole(e.target.value ? Number(e.target.value) : null)}><option value="">All job roles</option>{(meta?.jobRoles ?? []).map((j: any) => <option key={j.id} value={j.id}>{j.name}</option>)}</select>
+        <select aria-label="Look ahead" value={months} onChange={(e) => setMonths(Number(e.target.value))}>{[3, 6, 12, 24].map((m) => <option key={m} value={m}>Next {m} months</option>)}</select>
+      </div>
+      <div className="kpis" data-testid="tracker-kpis">
+        <div className={`kpi ${data.compliancePercent >= 90 ? 'good' : 'warn'}`}><div className="v">{data.compliancePercent ?? '—'}%</div><div className="l">Required training in date</div></div>
+        <Kpi k="overdue" cls={t.overdue.count ? 'bad' : 'good'} label="Overdue now (missing or expired)" v={t.overdue} />
+        <Kpi k="next30" cls={t.next30.count ? 'warn' : 'good'} label="Due in the next 30 days" v={t.next30} />
+        <Kpi k="horizon" cls="" label={`Due in the next ${data.months} months`} v={t.horizon} />
+        <Kpi k="awaiting" cls="" label="Certificates waiting to be checked" v={t.awaiting} />
+      </div>
+      <div className="grid2">
+        <div className="card">
+          <h2>Coming up, month by month</h2>
+          <table className="t" data-testid="tracker-months"><thead><tr><th>Month</th><th>Courses due</th><th>Training time</th>{data.showCost && <th>Estimated cost</th>}</tr></thead><tbody>
+            {data.byMonth.map((m: any) => (
+              <tr key={m.month} title={`${monthName(m.month)}: ${m.count} courses, ${hours(m.minutes)}${data.showCost ? `, ${money(m.cost)}` : ''}`}>
+                <td>{monthName(m.month)}</td>
+                <td><div className="row" style={{ gap: 8 }}><span style={{ display: 'inline-block', height: 10, minWidth: m.count ? 3 : 0, width: `${(m.count / maxCount) * 120}px`, borderRadius: '0 4px 4px 0', background: m.month === 'overdue' ? 'var(--danger-solid)' : 'var(--leaf)' }} />{m.count}</div></td>
+                <td>{hours(m.minutes)}</td>{data.showCost && <td>{money(m.cost)}{m.noCost ? <span className="tiny muted"> ({m.noCost} without a rate)</span> : null}</td>}
+              </tr>))}
+          </tbody></table>
+        </div>
+        <div className="card">
+          <h2>By home</h2>
+          <table className="t"><thead><tr><th>Home</th><th>Overdue now</th><th>Due in {data.months} months</th></tr></thead><tbody>
+            {data.byHome.map((h: any) => <tr key={h.home}><td>{h.home}</td><td>{h.overdue.count} · {hours(h.overdue.minutes)}{data.showCost && <div className="tiny muted">{money(h.overdue.cost)}</div>}</td><td>{h.upcoming.count} · {hours(h.upcoming.minutes)}{data.showCost && <div className="tiny muted">{money(h.upcoming.cost)}</div>}</td></tr>)}
+          </tbody></table>
+          <h2 style={{ marginTop: 14 }}>Courses with the most to do</h2>
+          <table className="t"><thead><tr><th>Course</th><th>Overdue</th><th>Coming up</th>{data.showCost && <th>Cost</th>}</tr></thead><tbody>
+            {[...data.byCourse].sort((a: any, b: any) => b.overdue + b.upcoming - a.overdue - a.upcoming).slice(0, 8).map((c: any) => <tr key={c.courseId}><td>{c.course}<div className="tiny muted">{c.minutes ? `${c.minutes} min` : 'Length not given'} · {c.renewalMonths ? `every ${c.renewalMonths} months` : 'once'}</div></td><td>{c.overdue}</td><td>{c.upcoming}</td>{data.showCost && <td>{money(c.cost)}</td>}</tr>)}
+          </tbody></table>
+        </div>
+      </div>
+      <div className="card">
+        <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <h2>{{ overdue: 'Overdue now', next30: 'Due in the next 30 days', horizon: `Due in the next ${data.months} months`, awaiting: 'Waiting for a certificate check', all: 'Everything on the tracker' }[show]} ({items.length})</h2>
+          <div className="row" style={{ gap: 8 }}>
+            <select aria-label="Show" value={show} onChange={(e) => { setShow(e.target.value as any); setLimit(50); }}><option value="overdue">Overdue now</option><option value="next30">Due in 30 days</option><option value="horizon">Due in {data.months} months</option><option value="awaiting">Waiting for a check</option><option value="all">Everything</option></select>
+            <input aria-label="Search tracker" placeholder="Search person or course" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <button className="btn small" onClick={csv}>Download CSV</button>
+          </div>
+        </div>
+        {items.length === 0 ? <Empty>Nothing here.</Empty> : (
+          <table className="t" data-testid="tracker-items"><thead><tr><th>Employee</th><th>Course</th><th>Status</th><th>Due</th><th>Time</th>{data.showCost && <th>Est. cost</th>}</tr></thead><tbody>
+            {items.slice(0, limit).map((x: any, i: number) => (
+              <tr key={i}><td><Link to={`/employees/${x.employeeId}?tab=training`}>{x.employee}</Link><div className="tiny muted">{x.jobTitle} · {x.home}</div></td>
+                <td>{x.course}</td><td><span className={`pill ${TRAINING_STATE[x.state]?.[1]}`}>{TRAINING_STATE[x.state]?.[0] ?? x.state}</span></td>
+                <td>{x.state === 'missing' || x.state === 'rejected' ? 'Now' : x.state === 'awaiting_verification' ? '—' : fmtDate(x.dueOn, { year: true })}</td>
+                <td>{x.minutes ? `${x.minutes} min` : '—'}</td>{data.showCost && <td>{money(x.cost)}</td>}</tr>))}
+          </tbody></table>)}
+        {items.length > limit && <button className="btn small" onClick={() => setLimit(limit + 200)}>Show more ({items.length - limit} left)</button>}
+        <p className="tiny muted">{data.showCost
+          ? 'Estimated cost = the job role\'s hourly rate × course length, from Ashmere\'s spreadsheet. It covers paid training time only, not course fees. Rates are set under Courses & competencies.'
+          : 'Course time comes from Ashmere\'s spreadsheet. Costs are shown only to people with permission to see training costs.'}</p>
+      </div>
+    </>
+  );
+}
+
+function Rates() {
+  const { can, toast } = useApp();
+  const { data, error, reload } = useLoad(() => api<any>('/training/rates'), []);
+  const [edit, setEdit] = useState<any>(null);
+  if (error) return <ErrorBox error={error} />;
+  if (!data) return <Loading />;
+  const manage = can('training.manage');
+  const setRole = async (jr: any, code: string) => { try { await put(`/training/job-roles/${jr.id}/rate`, { rateCode: code || null, reason: '' }); toast('Rate for the job role changed.', 'ok'); reload(); } catch (e) { toast(String((e as any)?.message ?? e), 'bad'); } };
+  return (
+    <div className="card" data-testid="training-rates">
+      <h2>Hourly rates for training cost estimates</h2>
+      <p className="tiny muted">From Ashmere's spreadsheet. Used only to estimate the cost of paid training time in the tracker. Only people with permission to see training costs can see this.</p>
+      <div className="grid2">
+        <table className="t"><thead><tr><th>Rate</th><th>Per hour</th><th /></tr></thead><tbody>
+          {data.rates.map((r: any) => <tr key={r.code}><td>{r.name}</td><td>{money(r.hourly_rate)}</td><td>{manage && <button className="btn small ghost" onClick={() => setEdit(r)}>Change</button>}</td></tr>)}
+        </tbody></table>
+        <table className="t"><thead><tr><th>Job role</th><th>Training role group</th><th>Rate used</th></tr></thead><tbody>
+          {data.jobRoles.map((j: any) => <tr key={j.id}><td>{j.name}</td><td className="small">{j.training_group ?? '—'}</td>
+            <td>{manage ? <select aria-label={`Rate for ${j.name}`} value={j.training_rate_code ?? ''} onChange={(e) => setRole(j, e.target.value)}><option value="">No rate</option>{data.rates.map((r: any) => <option key={r.code} value={r.code}>{r.name}</option>)}</select> : (data.rates.find((r: any) => r.code === j.training_rate_code)?.name ?? '—')}</td></tr>)}
+        </tbody></table>
+      </div>
+      {edit && <RateModal r={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); toast('Rate changed.', 'ok'); reload(); }} />}
+    </div>
+  );
+}
+
+function RateModal({ r, onClose, onDone }: { r: any; onClose: () => void; onDone: () => void }) {
+  const [rate, setRate] = useState(r.hourly_rate == null ? '' : String(r.hourly_rate));
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState<unknown>(null);
+  return (
+    <Modal title={`Hourly rate: ${r.name}`} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={reason.trim().length < 3} onClick={async () => { try { await put(`/training/rates/${r.code}`, { hourlyRate: rate === '' ? null : Number(rate), reason }); onDone(); } catch (e) { setErr(e); } }}>Save</button></>}>
+      <ErrorBox error={err} />
+      <label className="field">Per hour (£)<input type="number" min={0} step="0.01" value={rate} onChange={(e) => setRate(e.target.value)} /></label>
+      <label className="field">Reason<input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="For example: new pay rates from April" /></label>
+    </Modal>
+  );
+}
+
 function Setup() {
   const { can, toast, meta } = useApp();
   const { data, error, reload } = useLoad(() => api<any>('/training/catalogue'), []);
@@ -156,13 +300,14 @@ function Setup() {
   const roles = data.jobRoles ?? meta?.jobRoles ?? [];
   return (
     <>
-      <div className="alert info small">Everything here is an <ExamplePill /> starting point for Ashmere to replace. The app does not hold any legal training requirement, renewal interval or expiry rule of its own. A course linked to a rota duty (for example Medication administration) is checked when someone is put on a shift with that duty; the check level is a setting.</div>
+      <div className="alert info small"><div>Courses, which roles need them, course lengths and renewal intervals were loaded from Ashmere's "Course, Role, Cost" spreadsheet (17 Dec 2026). Where the sheet was unclear the course shows a note. Competencies marked <ExamplePill /> are still examples. A course linked to a rota duty (for example Medication administration) is checked when someone is put on a shift with that duty; the check level is a setting.</div></div>
+      {can('training.cost') && <Rates />}
       <div className="card">
         <div className="row" style={{ justifyContent: 'space-between' }}><h2>Courses and which roles need them</h2>{manage && <button className="btn small primary" onClick={() => setCourse({})}>Add a course</button>}</div>
-        <div className="matrix-wrap"><table className="matrix" data-testid="requirements"><thead><tr><th className="name">Course</th><th>Renewal</th><th>Evidence</th><th>Rota duty</th>{roles.map((r: any) => <th key={r.id} className="rot"><div>{r.name}</div></th>)}</tr></thead><tbody>
+        <div className="matrix-wrap"><table className="matrix" data-testid="requirements"><thead><tr><th className="name" style={{ width: 280, minWidth: 220 }}>Course</th><th>Renewal</th><th>Length</th><th>Evidence</th><th>Rota duty</th>{roles.map((r: any) => <th key={r.id} className="rot"><div>{r.name}</div></th>)}</tr></thead><tbody>
           {data.courses.map((c: any) => (
-            <tr key={c.id}><td className="name"><strong>{c.name}</strong>{c.is_example && <> <ExamplePill /></>}{!c.active && <span className="pill">Inactive</span>}<div className="tiny muted">{c.category} · {DELIVERY[c.delivery]}</div>{manage && <button className="btn small ghost" onClick={() => setCourse(c)}>Edit</button>}</td>
-              <td className="small">{c.renewal_months ? `${c.renewal_months} months` : <span className="muted">Not set</span>}</td><td className="small">{c.evidence_required ? 'Certificate' : 'Not needed'}</td><td className="small">{c.duty_tag ?? '—'}</td>
+            <tr key={c.id}><td className="name"><strong>{c.name}</strong>{c.is_example && <> <ExamplePill /></>}{!c.active && <span className="pill">{c.category === 'Suggested' ? 'Suggested, inactive' : 'Inactive'}</span>}<div className="tiny muted">{c.category}{c.delivery !== 'not_set' ? ` · ${DELIVERY[c.delivery]}` : ''}</div>{c.source_note && <div className="tiny" style={{ color: 'var(--warn)', whiteSpace: 'normal', maxWidth: 300 }}>Note: {c.source_note}</div>}{manage && <button className="btn small ghost" onClick={() => setCourse(c)}>Edit</button>}</td>
+              <td className="small">{c.renewal_months ? `${c.renewal_months} months` : <span className="muted">{c.source ? 'Once' : 'Not set'}</span>}</td><td className="small">{c.duration_minutes ? `${c.duration_minutes} min` : '—'}</td><td className="small">{c.evidence_required ? 'Certificate' : 'Not needed'}</td><td className="small">{c.duty_tag ?? '—'}</td>
               {roles.map((r: any) => { const q = c.requirements.find((x: any) => x.jobRoleId === r.id); const level = q?.level ?? 'none'; return (
                 <td key={r.id} className="cell">{manage ? <button className="btn small ghost" style={{ padding: '0 4px' }} aria-label={`${c.name} for ${r.name}: ${level}`} onClick={() => setReq({ course: c, role: r, level })}><span className={`mc ${level === 'required' ? 'valid' : level === 'recommended' ? 'due_soon' : 'not_required'}`}>{level === 'required' ? 'R' : level === 'recommended' ? 'r' : '·'}</span></button>
                   : <span className={`mc ${level === 'required' ? 'valid' : level === 'recommended' ? 'due_soon' : 'not_required'}`}>{level === 'required' ? 'R' : level === 'recommended' ? 'r' : '·'}</span>}</td>); })}
@@ -187,11 +332,11 @@ function Setup() {
 }
 
 function CourseModal({ c, duties, onClose, onDone }: { c: any; duties: string[]; onClose: () => void; onDone: () => void }) {
-  const [f, setF] = useState({ name: c.name ?? '', category: c.category ?? '', delivery: c.delivery ?? 'not_set', renewalMonths: c.renewal_months ?? '', evidenceRequired: c.evidence_required ?? true, dutyTag: c.duty_tag ?? '', active: c.active ?? true, reason: '', approveExample: false });
+  const [f, setF] = useState({ name: c.name ?? '', category: c.category ?? '', delivery: c.delivery ?? 'not_set', renewalMonths: c.renewal_months ?? '', durationMinutes: c.duration_minutes ?? '', evidenceRequired: c.evidence_required ?? true, dutyTag: c.duty_tag ?? '', active: c.active ?? true, reason: '', approveExample: false });
   const [err, setErr] = useState<unknown>(null);
   const renewalChanged = c.id && String(c.renewal_months ?? '') !== String(f.renewalMonths);
   const save = async () => {
-    const body = { name: f.name, category: f.category, delivery: f.delivery, renewalMonths: f.renewalMonths === '' ? null : Number(f.renewalMonths), evidenceRequired: f.evidenceRequired, dutyTag: f.dutyTag || null, active: f.active, reason: f.reason || undefined, approveExample: f.approveExample || undefined };
+    const body = { name: f.name, category: f.category, delivery: f.delivery, renewalMonths: f.renewalMonths === '' ? null : Number(f.renewalMonths), durationMinutes: f.durationMinutes === '' ? null : Number(f.durationMinutes), evidenceRequired: f.evidenceRequired, dutyTag: f.dutyTag || null, active: f.active, reason: f.reason || undefined, approveExample: f.approveExample || undefined };
     try { if (c.id) await put(`/training/courses/${c.id}`, body); else await post('/training/courses', body); onDone(); } catch (e) { setErr(e); }
   };
   return (
@@ -201,7 +346,8 @@ function CourseModal({ c, duties, onClose, onDone }: { c: any; duties: string[];
         <label className="field">Name<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
         <label className="field">Category<input value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} /></label>
         <label className="field">Delivery<select value={f.delivery} onChange={(e) => setF({ ...f, delivery: e.target.value })}>{Object.entries(DELIVERY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label className="field">Renewal every (months)<span className="hint">Leave blank until Ashmere confirms it</span><input type="number" min={1} max={120} value={f.renewalMonths} onChange={(e) => setF({ ...f, renewalMonths: e.target.value })} /></label>
+        <label className="field">Renewal every (months)<span className="hint">Blank = done once, no renewal</span><input type="number" min={1} max={120} value={f.renewalMonths} onChange={(e) => setF({ ...f, renewalMonths: e.target.value })} /></label>
+        <label className="field">Course length (minutes)<input type="number" min={1} max={6000} value={f.durationMinutes} onChange={(e) => setF({ ...f, durationMinutes: e.target.value })} /></label>
         <label className="field">Linked rota duty<select value={f.dutyTag} onChange={(e) => setF({ ...f, dutyTag: e.target.value })}><option value="">None</option>{duties.map((d) => <option key={d} value={d}>{d}</option>)}</select></label>
       </div>
       <label className="row small"><input type="checkbox" checked={f.evidenceRequired} onChange={(e) => setF({ ...f, evidenceRequired: e.target.checked })} /> A certificate is needed before the record can be verified</label>

@@ -93,3 +93,7 @@ Owner decisions for this stage are listed in [PEOPLE-MANAGEMENT.md](PEOPLE-MANAG
 | D12 | Readiness for a first shift uses only the checks a role needs and checklist items marked "before the first shift". | People management → Staff checks; checklist template |
 | D13 | An Example mark is removed only by an explicit, audited approval, never by editing. | Each edit form |
 | D14 | Leavers' records are never deleted by the system until Ashmere sets retention rules. | Owner decision |
+
+## Training matrix (17 Dec 2026)
+
+The training catalogue, role requirements, course lengths, renewal intervals and hourly rates come from the owner's "Course, Role, Cost" spreadsheet. The interpretations and owner decisions T1 to T10 are in [TRAINING-MATRIX.md](TRAINING-MATRIX.md).

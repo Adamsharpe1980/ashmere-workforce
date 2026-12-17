@@ -406,8 +406,10 @@ describe('Example values stay marked until Ashmere approves them (stage 4 review
     const roles = (await q(db(), `SELECT job_role_id FROM compliance_requirement WHERE type_code='DBS' AND ended_at IS NULL`)).map((r) => r.job_role_id);
     expect(s(await c.hr.post('/compliance/types', { code: 'DBS', name: dbs!.name, description: 'edited', hasReference: true, jobRoleIds: roles }))).toBe(200);
     expect((await one(db(), `SELECT is_example FROM compliance_type WHERE code='DBS'`))!.is_example).toBe(true);
-    const course = await one(db(), `SELECT * FROM training_course WHERE code='FIRE'`);
-    expect(s(await c.hr.put(`/training/courses/${course!.id}`, { name: course!.name, category: course!.category, renewalMonths: null, evidenceRequired: true, active: true }))).toBe(200);
+    // Courses now come from the owner's sheet (not examples); an example course is made here to test the rule
+    await db().query(`UPDATE training_course SET is_example=true WHERE code='AUTISM_AWARENESS'`);
+    const course = await one(db(), `SELECT * FROM training_course WHERE code='AUTISM_AWARENESS'`);
+    expect(s(await c.hr.put(`/training/courses/${course!.id}`, { name: course!.name, category: course!.category, renewalMonths: null, evidenceRequired: true, active: false }))).toBe(200);
     expect((await one(db(), `SELECT is_example FROM training_course WHERE id=$1`, [course!.id]))!.is_example).toBe(true);
     expect(s(await c.hr.put('/settings/reviews.due_soon_days', { value: 21, reason: 'trying a value (fictional)' }))).toBe(200);
     expect((await one(db(), `SELECT is_example FROM setting WHERE key='reviews.due_soon_days'`))!.is_example).toBe(true);

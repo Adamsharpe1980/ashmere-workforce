@@ -80,22 +80,22 @@ export async function catalogue(db: Db) {
   };
 }
 
-export async function saveCourse(c: pg.PoolClient, u: CurrentUser, id: number | null, input: { name: string; code?: string; description?: string; category?: string; delivery?: string; renewalMonths: number | null; evidenceRequired: boolean; dutyTag?: string | null; active?: boolean; reason?: string; approveExample?: boolean }) {
+export async function saveCourse(c: pg.PoolClient, u: CurrentUser, id: number | null, input: { name: string; code?: string; description?: string; category?: string; delivery?: string; renewalMonths: number | null; durationMinutes?: number | null; evidenceRequired: boolean; dutyTag?: string | null; active?: boolean; reason?: string; approveExample?: boolean }) {
   requirePerm(u, 'training.manage');
   const before = id ? await one(c, `SELECT * FROM training_course WHERE id=$1`, [id]) : null;
   if (id && !before) throw new HttpError(404, 'Course not found.');
   if (before && before.renewal_months !== input.renewalMonths && !input.reason?.trim()) throw new HttpError(400, 'Changing the renewal interval needs a reason.');
   let courseId = id;
   if (id) {
-    await c.query(`UPDATE training_course SET name=$2, description=$3, category=$4, delivery=$5, renewal_months=$6, renewal_confirmed=$7, evidence_required=$8, duty_tag=$9, active=$10, is_example=is_example AND NOT $12, updated_by=$11, updated_at=now() WHERE id=$1`,
-      [id, input.name.trim(), input.description?.trim() ?? '', input.category?.trim() ?? '', input.delivery ?? 'not_set', input.renewalMonths, input.renewalMonths != null, input.evidenceRequired, input.dutyTag || null, input.active ?? true, u.id, !!input.approveExample]);
+    await c.query(`UPDATE training_course SET name=$2, description=$3, category=$4, delivery=$5, renewal_months=$6, renewal_confirmed=$7, evidence_required=$8, duty_tag=$9, active=$10, is_example=is_example AND NOT $12, duration_minutes=CASE WHEN $13 THEN $14::int ELSE duration_minutes END, updated_by=$11, updated_at=now() WHERE id=$1`,
+      [id, input.name.trim(), input.description?.trim() ?? '', input.category?.trim() ?? '', input.delivery ?? 'not_set', input.renewalMonths, input.renewalMonths != null, input.evidenceRequired, input.dutyTag || null, input.active ?? true, u.id, !!input.approveExample, input.durationMinutes !== undefined, input.durationMinutes ?? null]);
     if (before.is_example && input.approveExample) await audit(c, u, { action: 'example.approved', entityType: 'training_course', entityId: id, summary: `Course "${input.name.trim()}" marked as approved by Ashmere (no longer an example)` });
   } else {
     const code = (input.code?.trim() || input.name).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30);
     if (await one(c, `SELECT 1 FROM training_course WHERE code=$1`, [code])) throw new HttpError(409, 'A course with that code already exists.');
-    const r = await one(c, `INSERT INTO training_course (code, name, description, category, delivery, renewal_months, renewal_confirmed, evidence_required, duty_tag, is_example, updated_by, sort_order)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,false,$10,(SELECT COALESCE(max(sort_order),0)+1 FROM training_course)) RETURNING id`,
-      [code, input.name.trim(), input.description?.trim() ?? '', input.category?.trim() ?? '', input.delivery ?? 'not_set', input.renewalMonths, input.renewalMonths != null, input.evidenceRequired, input.dutyTag || null, u.id]);
+    const r = await one(c, `INSERT INTO training_course (code, name, description, category, delivery, renewal_months, renewal_confirmed, evidence_required, duty_tag, is_example, updated_by, sort_order, duration_minutes)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,false,$10,(SELECT COALESCE(max(sort_order),0)+1 FROM training_course),$11) RETURNING id`,
+      [code, input.name.trim(), input.description?.trim() ?? '', input.category?.trim() ?? '', input.delivery ?? 'not_set', input.renewalMonths, input.renewalMonths != null, input.evidenceRequired, input.dutyTag || null, u.id, input.durationMinutes ?? null]);
     courseId = r!.id;
   }
   await audit(c, u, { action: id ? 'training.course_changed' : 'training.course_added', entityType: 'training_course', entityId: courseId,
@@ -219,18 +219,18 @@ async function stateFor(db: Db, employeeIds: number[], date: string) {
 
 export interface MatrixCell { courseId: number; level: string | null; state: string; expiresOn: string | null; completedOn: string | null }
 export interface CompetencyCell { competencyId: number; required: boolean; state: string; assessedOn: string | null; reviewDue: string | null }
-export interface MatrixRow { id: number; name: string; job_role_id: number; job_title: string; department: string; base_home: string; base_location_id: number; cells: MatrixCell[]; competencies: CompetencyCell[] }
+export interface MatrixRow { id: number; name: string; job_role_id: number; job_title: string; training_group: string | null; department: string; base_home: string; base_location_id: number; cells: MatrixCell[]; competencies: CompetencyCell[] }
 
 /** The matrix: people down the side, courses across, one state per cell. Required-but-missing always shows. */
 export async function trainingMatrix(db: Db, u: CurrentUser, input: { locationId?: number | null; jobRoleId?: number | null; departmentId?: number | null }) {
   const scope = scopeOf(u, 'training.view');
   if (input.locationId && !can(u, 'training.view', input.locationId)) throw new HttpError(403, 'You do not have permission to do this.');
   const today = londonDate(now());
-  const employees = await q(db, `SELECT e.id, e.first_name || ' ' || e.last_name AS name, jr.id AS job_role_id, jr.name AS job_title, d.name AS department, bl.name AS base_home, e.base_location_id
+  const employees = await q(db, `SELECT e.id, e.first_name || ' ' || e.last_name AS name, jr.id AS job_role_id, jr.name AS job_title, jr.training_group, d.name AS department, bl.name AS base_home, e.base_location_id
       FROM employee e JOIN job_role jr ON jr.id=e.job_role_id JOIN department d ON d.id=jr.department_id JOIN location bl ON bl.id=e.base_location_id
       WHERE e.employment_status <> 'left' AND ($1::int[] IS NULL OR e.base_location_id = ANY($1)) AND ($2::int IS NULL OR e.base_location_id=$2) AND ($3::int IS NULL OR jr.id=$3) AND ($4::int IS NULL OR d.id=$4)
       ORDER BY bl.sort_order, jr.sort_order, e.last_name`, [scope, input.locationId ?? null, input.jobRoleId ?? null, input.departmentId ?? null]);
-  const courses = await q(db, `SELECT id, code, name, category, renewal_months, renewal_confirmed, is_example, duty_tag FROM training_course WHERE active ORDER BY sort_order, name`);
+  const courses = await q(db, `SELECT id, code, name, category, renewal_months, renewal_confirmed, is_example, duty_tag, duration_minutes, source_note FROM training_course WHERE active ORDER BY sort_order, name`);
   const reqs = await q(db, `SELECT course_id, job_role_id, level FROM training_requirement WHERE ended_at IS NULL`);
   const comps = await q(db, `SELECT id, code, name, duty_tag, is_example FROM competency WHERE active ORDER BY sort_order, name`);
   const compReqs = await q(db, `SELECT competency_id, job_role_id FROM competency_requirement WHERE ended_at IS NULL`);
@@ -301,7 +301,7 @@ export async function employeeTraining(db: Db, employeeId: number) {
   if (!e) throw new HttpError(404, 'Employee not found.');
   const today = londonDate(now());
   const st = await stateFor(db, [employeeId], today);
-  const courses = await q(db, `SELECT c.id, c.name, c.category, c.renewal_months, c.evidence_required, c.duty_tag, c.is_example, r.level
+  const courses = await q(db, `SELECT c.id, c.name, c.category, c.renewal_months, c.duration_minutes, c.evidence_required, c.duty_tag, c.is_example, r.level
       FROM training_course c LEFT JOIN training_requirement r ON r.course_id=c.id AND r.job_role_id=$1 AND r.ended_at IS NULL WHERE c.active ORDER BY (r.level IS NULL), r.level, c.sort_order, c.name`, [e.job_role_id]);
   const records = await q(db, `SELECT tr.id, tr.course_id, tc.name AS course, tr.completed_on, tr.expires_on, tr.provider, tr.status, tr.submitted_via, tr.submitted_at, tr.verified_by_name, tr.verified_at, tr.verification_note, tr.certificate_document_id
       FROM training_record tr JOIN training_course tc ON tc.id=tr.course_id WHERE tr.employee_id=$1 ORDER BY tr.completed_on DESC, tr.id DESC`, [employeeId]);
@@ -342,4 +342,106 @@ export async function dutyGaps(db: Db, employeeIds: number[], date: string) {
     out.set(id, gaps);
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------- tracker and costs
+
+export interface TrackerItem { employeeId: number; employee: string; home: string; jobTitle: string; courseId: number; course: string; category: string; state: string;
+  dueOn: string; overdue: boolean; minutes: number | null; hourlyRate: number | null; cost: number | null }
+
+/** Months from a date, as YYYY-MM keys (pure). */
+export function monthKeys(from: string, months: number) {
+  const [y, m] = from.split('-').map(Number);
+  return Array.from({ length: months }, (_, i) => { const t = new Date(Date.UTC(y, m - 1 + i, 1)); return t.toISOString().slice(0, 7); });
+}
+
+/** Cost of paid training time: rate x minutes. Null when either is unknown (pure). */
+export function trainingCost(minutes: number | null, hourlyRate: number | null) {
+  if (minutes == null || hourlyRate == null) return null;
+  return Math.round(hourlyRate * minutes / 60 * 100) / 100;
+}
+
+/**
+ * The training tracker: every required course that is overdue now (missing, expired, rejected), waiting for a
+ * certificate check, or falling due within the horizon, with course time and (with training.cost) estimated cost.
+ */
+export async function trainingTracker(db: Db, u: CurrentUser, input: { locationId?: number | null; jobRoleId?: number | null; months?: number }) {
+  const months = Math.min(Math.max(input.months ?? 12, 1), 36);
+  const m = await trainingMatrix(db, u, input);
+  const showCost = can(u, 'training.cost');
+  const rates = new Map((await q(db, `SELECT jr.id, tr.hourly_rate FROM job_role jr LEFT JOIN training_rate tr ON tr.code=jr.training_rate_code`)).map((r) => [r.id, r.hourly_rate == null ? null : Number(r.hourly_rate)]));
+  // The horizon runs to the end of the last month shown (this month counts as the first)
+  const horizonEnd = addMonths(`${m.date.slice(0, 7)}-01`, months);
+  const courses = new Map(m.courses.map((c) => [c.id, c]));
+  const items: TrackerItem[] = [];
+  for (const r of m.rows) {
+    for (const cell of r.cells) {
+      if (cell.level !== 'required') continue;
+      const course = courses.get(cell.courseId)!;
+      let dueOn: string | null = null;
+      if (['missing', 'rejected'].includes(cell.state)) dueOn = m.date;
+      else if (cell.state === 'awaiting_verification') dueOn = m.date;
+      else if (cell.expiresOn && cell.expiresOn < horizonEnd) dueOn = cell.expiresOn;
+      if (!dueOn) continue;
+      const overdue = ['missing', 'rejected', 'expired'].includes(cell.state);
+      const rate = rates.get(r.job_role_id) ?? null;
+      items.push({ employeeId: r.id, employee: r.name, home: r.base_home, jobTitle: r.job_title, courseId: course.id, course: course.name, category: course.category,
+        state: cell.state, dueOn, overdue, minutes: course.duration_minutes, hourlyRate: showCost ? rate : null, cost: showCost ? trainingCost(course.duration_minutes, rate) : null });
+    }
+  }
+  items.sort((a, b) => (a.overdue === b.overdue ? (a.dueOn < b.dueOn ? -1 : a.dueOn > b.dueOn ? 1 : a.employee.localeCompare(b.employee)) : a.overdue ? -1 : 1));
+  const sum = (xs: TrackerItem[]) => ({
+    count: xs.length,
+    minutes: xs.reduce((t, x) => t + (x.minutes ?? 0), 0),
+    noLength: xs.filter((x) => x.minutes == null).length,
+    cost: showCost ? Math.round(xs.reduce((t, x) => t + (x.cost ?? 0), 0) * 100) / 100 : null,
+    noCost: showCost ? xs.filter((x) => x.cost == null).length : null,
+  });
+  const todo = items.filter((x) => x.state !== 'awaiting_verification');
+  const now_ = todo.filter((x) => x.overdue);
+  const in30 = todo.filter((x) => !x.overdue && x.dueOn <= addDays(m.date, 30));
+  const keys = monthKeys(m.date, months);
+  const byMonth = [{ month: 'overdue', ...sum(now_) }, ...keys.map((k) => ({ month: k, ...sum(todo.filter((x) => !x.overdue && x.dueOn.slice(0, 7) === k)) }))];
+  const homes = [...new Set(m.rows.map((r) => r.base_home))];
+  const byHome = homes.map((h) => ({ home: h, overdue: sum(now_.filter((x) => x.home === h)), upcoming: sum(todo.filter((x) => !x.overdue && x.home === h)) }));
+  const byCourse = m.courses.map((c) => ({ courseId: c.id, course: c.name, minutes: c.duration_minutes, renewalMonths: c.renewal_months,
+    overdue: now_.filter((x) => x.courseId === c.id).length, upcoming: todo.filter((x) => !x.overdue && x.courseId === c.id).length,
+    cost: showCost ? Math.round(todo.filter((x) => x.courseId === c.id).reduce((t, x) => t + (x.cost ?? 0), 0) * 100) / 100 : null }))
+    .filter((c) => c.overdue + c.upcoming > 0);
+  return { date: m.date, months, horizonEnd, showCost, compliancePercent: m.compliancePercent, summary: m.summary,
+    totals: { overdue: sum(now_), next30: sum(in30), horizon: sum(todo.filter((x) => !x.overdue)), awaiting: items.filter((x) => x.state === 'awaiting_verification').length },
+    byMonth, byHome, byCourse, items };
+}
+
+export async function trainingRates(db: Db, u: CurrentUser) {
+  requirePerm(u, 'training.cost');
+  return {
+    rates: (await q(db, `SELECT code, name, hourly_rate, source, updated_at, (SELECT display_name FROM user_account WHERE id=updated_by) AS updated_by_name FROM training_rate ORDER BY sort_order, name`))
+      .map((r) => ({ ...r, hourly_rate: r.hourly_rate == null ? null : Number(r.hourly_rate) })),
+    jobRoles: await q(db, `SELECT jr.id, jr.name, jr.training_group, jr.training_rate_code FROM job_role jr ORDER BY jr.sort_order`),
+  };
+}
+
+export async function saveTrainingRate(c: pg.PoolClient, u: CurrentUser, code: string, input: { hourlyRate: number | null; reason: string }) {
+  requirePerm(u, 'training.cost');
+  requirePerm(u, 'training.manage');
+  const before = await one(c, `SELECT * FROM training_rate WHERE code=$1 FOR UPDATE`, [code]);
+  if (!before) throw new HttpError(404, 'Rate not found.');
+  if (!input.reason.trim()) throw new HttpError(400, 'Say why the rate is changing.');
+  await c.query(`UPDATE training_rate SET hourly_rate=$2, updated_by=$3, updated_at=now() WHERE code=$1`, [code, input.hourlyRate, u.id]);
+  await audit(c, u, { action: 'training.rate_changed', entityType: 'training_rate', entityId: code, summary: `Training cost rate "${before.name}" changed`,
+    before: { hourlyRate: before.hourly_rate == null ? null : Number(before.hourly_rate) }, after: { hourlyRate: input.hourlyRate }, reason: input.reason.trim() });
+  return { ok: true };
+}
+
+export async function setJobRoleRate(c: pg.PoolClient, u: CurrentUser, jobRoleId: number, input: { rateCode: string | null; reason: string }) {
+  requirePerm(u, 'training.cost');
+  requirePerm(u, 'training.manage');
+  const jr = await one(c, `SELECT name, training_rate_code FROM job_role WHERE id=$1`, [jobRoleId]);
+  if (!jr) throw new HttpError(404, 'Job role not found.');
+  if (input.rateCode && !(await one(c, `SELECT 1 FROM training_rate WHERE code=$1`, [input.rateCode]))) throw new HttpError(400, 'Choose a rate.');
+  await c.query(`UPDATE job_role SET training_rate_code=$2 WHERE id=$1`, [jobRoleId, input.rateCode]);
+  await audit(c, u, { action: 'training.role_rate_set', entityType: 'job_role', entityId: jobRoleId, summary: `Training cost rate for ${jr.name}: ${input.rateCode ?? 'none'}`,
+    before: { rateCode: jr.training_rate_code }, after: { rateCode: input.rateCode }, reason: input.reason.trim() || null });
+  return { ok: true };
 }

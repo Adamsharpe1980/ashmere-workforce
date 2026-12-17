@@ -86,3 +86,7 @@ England and Wales bank holidays for 2025 to 2028, from GOV.UK (checked 16 Dec 20
 Training courses, requirements by role, renewal intervals and competencies are set in HR → Training → Courses & competencies. No renewal interval is set in the example data. Absence types are reference data (sickness, unauthorised, other authorised: examples). Holiday entitlement and carry-over are entered per person by HR (HR → Holiday → Entitlements & carry-over).
 
 Stage 4 reference data, all marked Example: staff check types (DBS, right to work, references, driving licence) and the job roles that need them (People management → Staff checks → Check types); the new starter checklist items; the three placeholder policies. No probation length, supervision or appraisal frequency, check recheck interval or sign-off deadline is set anywhere: each is entered on the record.
+
+## Training matrix (17 Dec 2026)
+
+The training catalogue, role requirements, course lengths, renewal intervals and hourly rates come from the owner's "Course, Role, Cost" spreadsheet. The interpretations and owner decisions T1 to T10 are in [TRAINING-MATRIX.md](TRAINING-MATRIX.md).

@@ -19,6 +19,10 @@ export const DEPARTMENTS = [
   { code: 'DOMESTIC', name: 'Domestic', section: 'HSK_DOM', sort: 4 },
   { code: 'MAINTENANCE', name: 'Maintenance', section: null, sort: 5 },
   { code: 'HEAD_OFFICE', name: 'Head Office', section: null, sort: 6 },
+  // Added for the training matrix (owner's "Role and courses" sheet, 17 Dec 2026)
+  { code: 'ACTIVITIES', name: 'Activities', section: null, sort: 7 },
+  { code: 'OFFICE', name: 'Office', section: null, sort: 8 },
+  { code: 'VOLUNTEERS', name: 'Volunteers', section: null, sort: 9 },
 ];
 
 export const ROLE_GROUPS = [
@@ -40,6 +44,11 @@ export const JOB_ROLES = [
   { code: 'HOUSEKEEPER', name: 'Housekeeper', dept: 'HOUSEKEEPING', group: 'HSK_DOM', mgmt: false, sort: 8 },
   { code: 'DOMESTIC', name: 'Domestic', dept: 'DOMESTIC', group: 'HSK_DOM', mgmt: false, sort: 9 },
   { code: 'MAINTENANCE', name: 'Maintenance', dept: 'MAINTENANCE', group: null, mgmt: false, sort: 10 },
+  // Added for the training matrix: role groups on the owner's training sheet with no job role yet. Not rostered.
+  { code: 'ACTIVITIES_COORDINATOR', name: 'Activities Coordinator', dept: 'ACTIVITIES', group: null, mgmt: false, sort: 11 },
+  { code: 'HAIRDRESSER', name: 'Hairdresser', dept: 'ACTIVITIES', group: null, mgmt: false, sort: 12 },
+  { code: 'ADMINISTRATOR', name: 'Administrator', dept: 'OFFICE', group: null, mgmt: false, sort: 13 },
+  { code: 'VOLUNTEER', name: 'Volunteer', dept: 'VOLUNTEERS', group: null, mgmt: false, sort: 14 },
 ];
 
 /** Confirmed shift patterns (owner, 16 Dec 2026). Kitchen and Housekeeping/Domestic breaks are not confirmed (X5). */
@@ -111,6 +120,7 @@ export const PERMISSIONS = [
   ['training.view', 'View training', 'See the training matrix, training records, competencies and training reports', 'Training'],
   ['training.manage', 'Manage training', 'Set up courses, competencies and role requirements; record training for staff', 'Training'],
   ['training.verify', 'Verify training evidence', 'Check certificates and evidence and mark training records verified or rejected', 'Training'],
+  ['training.cost', 'See training costs', 'See hourly rates and the estimated cost of training time in the training tracker, and change the rates', 'Training'],
   ['competency.assess', 'Assess competency', 'Record competency assessments', 'Training'],
 ];
 
@@ -135,6 +145,7 @@ export const NEW_PERMISSION_GRANTS: Record<string, string[]> = {
   'training.view': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR', 'TRAINING_LEAD'],
   'training.manage': ['HR', 'TRAINING_LEAD'],
   'training.verify': ['HR', 'TRAINING_LEAD'],
+  'training.cost': ['HR', 'TRAINING_LEAD'],
   'competency.assess': ['HOME_MANAGER', 'HR', 'TRAINING_LEAD'],
   'review.view': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR'],
   'review.manage': ['HOME_MANAGER', 'DEPUTY_MANAGER', 'HR'],

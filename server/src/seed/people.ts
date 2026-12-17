@@ -111,4 +111,11 @@ export async function seedPeople(c: pg.PoolClient, o: {
   await c.query(`INSERT INTO user_account (email, display_name, password_hash, employee_id, home_location_id, must_set_password) VALUES ($1,'Wesley Oakes',$2,$3,$4,true)`,
     ['wesley.oakes@example.test', 'scrypt$16384$8$1$AAAA$AAAA', starter, loc.COURT]);
   await c.query(`INSERT INTO user_role (user_id, role_code) SELECT id, 'STAFF' FROM user_account WHERE employee_id=$1`, [starter]);
+
+  // Roles from the owner's training sheet that are not on the rota (activities, hairdresser, office, volunteer)
+  await extra('Imogen', 'Hucknall', 'COURT', 'ACTIVITIES_COORDINATOR', 30 * 60, addDays(today, -420), 'active', null);
+  await extra('Priya', 'Radford', 'COURT', 'HAIRDRESSER', 15 * 60, addDays(today, -260), 'active', null);
+  await extra('Callum', 'Bestwood', 'LODGE', 'ACTIVITIES_COORDINATOR', 25 * 60, addDays(today, -610), 'active', null);
+  await extra('Nadia', 'Gedling', 'MANOR', 'ADMINISTRATOR', 37.5 * 60, addDays(today, -900), 'active', null);
+  await extra('Eli', 'Carlton', 'MANOR', 'VOLUNTEER', 6 * 60, addDays(today, -150), 'active', null);
 }

@@ -61,6 +61,7 @@ The Staff App is at `/staff`. Managers who are also employees can open it from t
 - [docs/HR-PROGRAMME.md](docs/HR-PROGRAMME.md): stage 3: attendance, absence, holiday and training: what is built, permissions, database changes and owner decisions
 - [docs/EMPLOYEE-RECORDS.md](docs/EMPLOYEE-RECORDS.md): stage 2: what is built, permissions, rota links, notifications, database changes and owner decisions
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it is built, database and modules
+- [docs/TRAINING-MATRIX.md](docs/TRAINING-MATRIX.md): training matrix, tracker and Staff App tracker from Ashmere's course spreadsheet; interpretations and owner decisions
 - [docs/TESTING.md](docs/TESTING.md): automated, integration and end-to-end tests; the 22 scenarios
 - [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): prototype assumptions and example values awaiting confirmation
 - [docs/MAINTENANCE.md](docs/MAINTENANCE.md): changing settings, adding homes and shift patterns, upgrading

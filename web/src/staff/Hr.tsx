@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, post } from '../api';
 import { useApp } from '../app-context';
-import { fmtDate, fmtDateTime, hm } from '../format';
+import { addDays, fmtDate, fmtDateTime, hm } from '../format';
 import { Empty, ErrorBox, Loading, Modal, useLoad } from '../components/ui';
 import { ATT_STATUS, EXCEPTION, FIT, TRAINING_STATE, fmtTime, isoToLondonLocal, londonToIso, readBase64 } from '../pages/hr/common';
 
@@ -131,7 +131,26 @@ function CorrectionModal({ t, onClose, onDone }: { t: { attendance?: any; shift?
   );
 }
 
-/** Staff App: my training, with certificate upload for checking. */
+/** Staff App home: a short training tracker that links to My training. */
+export function TrainingCard() {
+  const { data } = useLoad(() => api<any>('/me/training'), []);
+  if (!data) return null;
+  const needed = data.courses.filter((c: any) => c.level);
+  if (!needed.length) return null;
+  const now_ = needed.filter((c: any) => ['missing', 'expired', 'rejected'].includes(c.state)).length;
+  const soon = needed.filter((c: any) => c.state === 'due_soon').length;
+  const ok = needed.filter((c: any) => ['valid', 'due_soon'].includes(c.state)).length;
+  const pct = Math.round((ok / needed.length) * 100);
+  return (
+    <Link to="/staff/me/training" className="scard" data-testid="training-card" style={{ display: 'block', color: 'inherit', textDecoration: 'none' }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}><strong>My training</strong><strong>{pct}% in date</strong></div>
+      <div className="track-bar" style={{ margin: '6px 0' }}><span style={{ width: `${pct}%` }} /></div>
+      <div className="small">{now_ || soon ? [now_ ? `${now_} to do now` : '', soon ? `${soon} due soon` : ''].filter(Boolean).join(' · ') : 'All up to date'} <span className="muted">›</span></div>
+    </Link>
+  );
+}
+
+/** Staff App: my training tracker, with certificate upload for checking. */
 export function MyTraining() {
   const { toast } = useApp();
   const { data, error, reload } = useLoad(() => api<any>('/me/training'), []);
@@ -140,18 +159,41 @@ export function MyTraining() {
   if (!data) return <Loading />;
   const needed = data.courses.filter((c: any) => c.level);
   const todo = needed.filter((c: any) => ['missing', 'expired', 'due_soon', 'rejected'].includes(c.state));
+  const now_ = needed.filter((c: any) => ['missing', 'expired', 'rejected'].includes(c.state));
+  const soon = needed.filter((c: any) => c.state === 'due_soon');
+  const waiting = needed.filter((c: any) => c.state === 'awaiting_verification');
+  const done = needed.filter((c: any) => c.state === 'valid').sort((x: any, y: any) => (x.expiresOn ?? '9999') < (y.expiresOn ?? '9999') ? -1 : 1);
+  const inDate = done.length + soon.length;
+  const pct = needed.length ? Math.round((inDate / needed.length) * 100) : 100;
+  const mins = (xs: any[]) => xs.reduce((t, c) => t + (c.duration_minutes ?? 0), 0);
+  const len = (c: any) => [c.duration_minutes ? `${c.duration_minutes} min` : null, c.renewal_months ? `renew every ${c.renewal_months === 12 ? 'year' : `${c.renewal_months / 12} years`}` : 'once only'].filter(Boolean).join(' · ');
+  const card = (c: any, action: boolean) => (
+    <div key={c.id} className="scard" data-testid="my-course">
+      <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}><strong>{c.name}</strong><span className={`pill ${TRAINING_STATE[c.state]?.[1]}`}>{TRAINING_STATE[c.state]?.[0]}</span></div>
+      <div className="small">{c.completedOn ? `Completed ${fmtDate(c.completedOn, { year: true })}` : 'No record yet'}{c.expiresOn && c.state !== 'awaiting_verification' ? ` · ${c.state === 'expired' ? 'expired' : 'due again'} ${fmtDate(c.expiresOn, { year: true })}` : ''}{c.state === 'awaiting_verification' ? ' · waiting for HR or the training lead to check the certificate' : ''}{c.level === 'recommended' ? ' · recommended' : ''}</div>
+      <div className="tiny muted">{len(c)}</div>
+      {action && c.state !== 'awaiting_verification' && <button className="btn small" style={{ marginTop: 6 }} onClick={() => setAdd(c)}>Upload a certificate</button>}
+    </div>
+  );
+  const year = data.date ? addDays(data.date, 365) : '';
+  const upcoming = done.filter((c: any) => c.expiresOn && c.expiresOn <= year);
   return (
     <>
       <Link to="/staff/me" className="small">← Me</Link><h2 style={{ margin: '6px 0 8px' }}>My training</h2>
-      <div className="scard"><strong>{todo.length === 0 ? 'Your training is up to date.' : `${todo.length} course${todo.length === 1 ? '' : 's'} need attention`}</strong>
-        <div className="tiny muted">Courses your role needs. Only records checked by HR or the training lead count as valid.</div></div>
-      {needed.map((c: any) => (
-        <div key={c.id} className="scard" data-testid="my-course">
-          <div className="row" style={{ justifyContent: 'space-between' }}><strong>{c.name}</strong><span className={`pill ${TRAINING_STATE[c.state]?.[1]}`}>{TRAINING_STATE[c.state]?.[0]}</span></div>
-          <div className="small">{c.completedOn ? `Completed ${fmtDate(c.completedOn, { year: true })}` : 'No record yet'}{c.expiresOn ? ` · expires ${fmtDate(c.expiresOn, { year: true })}` : ''}{c.level === 'recommended' ? ' · recommended' : ''}</div>
-          {c.state !== 'awaiting_verification' && <button className="btn small" style={{ marginTop: 6 }} onClick={() => setAdd(c)}>Upload a certificate</button>}
+      <div className="scard" data-testid="my-training-summary">
+        <div className="row" style={{ justifyContent: 'space-between' }}><strong>{todo.length === 0 ? 'Your training is up to date.' : `${todo.length} course${todo.length === 1 ? '' : 's'} need attention`}</strong><strong>{pct}%</strong></div>
+        <div className="track-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Training in date" style={{ margin: '6px 0' }}><span style={{ width: `${pct}%` }} /></div>
+        <div className="tiny muted">{inDate} of {needed.length} courses your role needs are in date.{now_.length ? ` About ${Math.round(mins(now_) / 6) / 10} hours of training to do now.` : ''} Only records checked by HR or the training lead count.</div>
+        <div className="row small" style={{ gap: 10, marginTop: 6, flexWrap: 'wrap' }}>
+          <span><span className="pill bad">{now_.length}</span> to do now</span><span><span className="pill warn">{soon.length}</span> due soon</span><span><span className="pill info">{waiting.length}</span> being checked</span><span><span className="pill ok">{done.length}</span> up to date</span>
         </div>
-      ))}
+      </div>
+      {now_.length > 0 && <><h3 style={{ margin: '14px 0 8px' }}>To do now</h3>{now_.map((c: any) => card(c, true))}</>}
+      {soon.length > 0 && <><h3 style={{ margin: '14px 0 8px' }}>Due soon</h3>{soon.map((c: any) => card(c, true))}</>}
+      {waiting.length > 0 && <><h3 style={{ margin: '14px 0 8px' }}>Being checked</h3>{waiting.map((c: any) => card(c, false))}</>}
+      {upcoming.length > 0 && <><h3 style={{ margin: '14px 0 8px' }}>Coming up in the next year</h3>
+        <div className="scard">{upcoming.map((c: any) => <div key={c.id} className="row small" style={{ justifyContent: 'space-between', padding: '3px 0' }}><span>{c.name}</span><span className="muted">{fmtDate(c.expiresOn, { year: true })}</span></div>)}</div></>}
+      {done.length > 0 && <details style={{ marginTop: 14 }}><summary><strong>Up to date ({done.length})</strong></summary>{done.map((c: any) => card(c, true))}</details>}
       {data.competencies.filter((c: any) => c.required).length > 0 && <>
         <h3 style={{ margin: '14px 0 8px' }}>Competency</h3>
         {data.competencies.filter((c: any) => c.required).map((c: any) => (

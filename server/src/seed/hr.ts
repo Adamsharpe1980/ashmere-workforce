@@ -3,8 +3,8 @@
  * attendance (clocking) for the last week at Sutton Court, a correction request, absence and return-to-work
  * examples, a holiday cancellation request and a carry-over figure.
  *
- * Nothing here is an Ashmere rule. Courses, requirements and competencies are marked as examples, no renewal
- * interval is set, and any expiry date is a fictional "as printed on the certificate" value.
+ * Courses, role requirements, course lengths, renewal intervals and hourly rates come from the owner's spreadsheet
+ * (see seed/training-catalogue.ts). Competencies are still examples. Training records and their dates are fictional.
  * The generated rota is not changed: no future shift is vacated by this file.
  */
 import crypto from 'node:crypto';
@@ -14,18 +14,15 @@ import { addDays } from '../lib/time.ts';
 import { now } from '../lib/clock.ts';
 import { simplePdf } from '../people/pdf.ts';
 import { recomputeAttendance } from '../hr/attendance.ts';
+import { loadTrainingCatalogue } from '../hr/training-catalogue.ts';
+
+function addMonthsIso(date: string, months: number) {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + months, d)).toISOString().slice(0, 10);
+}
 
 type Emp = { id: number; home: string; role: string; name: string; bank?: boolean };
 
-const COURSES: { code: string; name: string; category: string; delivery: string; duty?: string; roles: string[] }[] = [
-  { code: 'MH', name: 'Moving and handling', category: 'Care practice', delivery: 'practical', roles: ['MANAGER', 'DEPUTY_MANAGER', 'SENIOR_CARE_ASSISTANT', 'SECOND_SENIOR', 'CARE_ASSISTANT'] },
-  { code: 'MED', name: 'Medication administration', category: 'Care practice', delivery: 'mixed', duty: 'Medication administration', roles: ['MANAGER', 'DEPUTY_MANAGER', 'SENIOR_CARE_ASSISTANT', 'SECOND_SENIOR'] },
-  { code: 'SG', name: 'Safeguarding adults', category: 'Care practice', delivery: 'online', roles: ['MANAGER', 'DEPUTY_MANAGER', 'SENIOR_CARE_ASSISTANT', 'SECOND_SENIOR', 'CARE_ASSISTANT'] },
-  { code: 'IPC', name: 'Infection prevention and control', category: 'Health and safety', delivery: 'online', roles: ['SENIOR_CARE_ASSISTANT', 'SECOND_SENIOR', 'CARE_ASSISTANT', 'HOUSEKEEPER', 'DOMESTIC'] },
-  { code: 'FIRE', name: 'Fire safety awareness', category: 'Health and safety', delivery: 'classroom', roles: ['MANAGER', 'DEPUTY_MANAGER', 'SENIOR_CARE_ASSISTANT', 'SECOND_SENIOR', 'CARE_ASSISTANT', 'CHEF', 'KITCHEN_ASSISTANT', 'HOUSEKEEPER', 'DOMESTIC', 'MAINTENANCE'] },
-  { code: 'FOOD', name: 'Food hygiene', category: 'Kitchen', delivery: 'online', roles: ['CHEF', 'KITCHEN_ASSISTANT'] },
-  { code: 'COSHH', name: 'Hazardous substances awareness', category: 'Health and safety', delivery: 'online', roles: ['HOUSEKEEPER', 'DOMESTIC', 'MAINTENANCE'] },
-];
 const COMPETENCIES: { code: string; name: string; description: string; roles: string[] }[] = [
   { code: 'MED-OBS', name: 'Medication administration (observed practice)', description: 'Observed by an assessor on shift. Example only.', roles: ['SENIOR_CARE_ASSISTANT', 'SECOND_SENIOR'] },
   { code: 'MH-OBS', name: 'Moving and handling (observed practice)', description: 'Observed use of equipment. Example only.', roles: ['CARE_ASSISTANT'] },
@@ -39,17 +36,12 @@ export async function seedHr(c: pg.PoolClient, o: {
   const leadName = 'Morgan Ashby (Training and quality lead, fictional)';
   const lead = await mkUser('morgan.ashby@example.test', leadName, null, loc.HO, [['TRAINING_LEAD', null]]);
 
-  // ---------------------------------------------------------------- training catalogue (examples, no renewal intervals)
+  // ---------------------------------------------------------------- training catalogue (owner's spreadsheet, 17 Dec 2026)
   const role: Record<string, number> = {};
   for (const r of await q(c, `SELECT id, code FROM job_role`)) role[r.code] = r.id;
+  await loadTrainingCatalogue(c, { id: lead, displayName: leadName });
   const course: Record<string, number> = {};
-  for (const [i, k] of COURSES.entries()) {
-    course[k.code] = (await one(c, `INSERT INTO training_course (code, name, category, delivery, duty_tag, renewal_months, evidence_required, is_example, sort_order, updated_by)
-        VALUES ($1,$2,$3,$4,$5,NULL,true,true,$6,$7) RETURNING id`, [k.code, k.name, k.category, k.delivery, k.duty ?? null, i + 1, lead]))!.id;
-    for (const r of k.roles) if (role[r]) {
-      await c.query(`INSERT INTO training_requirement (course_id, job_role_id, level, is_example, note, created_by) VALUES ($1,$2,'required',true,'Example requirement: owner to confirm',$3)`, [course[k.code], role[r], lead]);
-    }
-  }
+  for (const r of await q(c, `SELECT id, code FROM training_course`)) course[r.code] = r.id;
   const comp: Record<string, number> = {};
   for (const [i, k] of COMPETENCIES.entries()) {
     comp[k.code] = (await one(c, `INSERT INTO competency (code, name, description, is_example, sort_order) VALUES ($1,$2,$3,true,$4) RETURNING id`, [k.code, k.name, k.description, i + 1]))!.id;
@@ -67,25 +59,35 @@ export async function seedHr(c: pg.PoolClient, o: {
   // so the existing rota keeps working without training warnings. Gaps are shown elsewhere in the matrix.
   const seniorCapable = new Set((await q(c, `SELECT DISTINCT employee_id FROM employee_authorised_role WHERE role_group='SENIOR' AND withdrawn_at IS NULL`)).map((r) => r.employee_id));
   const userOf = new Map((await q(c, `SELECT id, employee_id FROM user_account WHERE employee_id IS NOT NULL`)).map((r) => [r.employee_id, r.id]));
+  // Everyone active (including people added in other seed files), with the courses their job role needs
+  const people = await q(c, `SELECT e.id, e.first_name || ' ' || e.last_name AS name, jr.code AS role FROM employee e JOIN job_role jr ON jr.id=e.job_role_id
+      WHERE e.employment_status <> 'left' AND e.start_date <= $1 ORDER BY e.id`, [today]);
+  const needs = await q(c, `SELECT r.job_role_id, jr.code AS role, tc.id AS course_id, tc.code, tc.name, tc.renewal_months FROM training_requirement r
+      JOIN training_course tc ON tc.id=r.course_id JOIN job_role jr ON jr.id=r.job_role_id WHERE r.ended_at IS NULL AND tc.active ORDER BY tc.sort_order`);
+  const medCourse = needs.find((n) => n.code === 'MED') ?? (await one(c, `SELECT id AS course_id, code, name, renewal_months FROM training_course WHERE code='MED'`));
   let k = 0;
-  for (const e of emps) {
-    for (const crs of COURSES) {
-      // Anyone who can cover a Senior shift holds the medication course, whatever their job role
-      if (!crs.roles.includes(e.role) && !(crs.code === 'MED' && seniorCapable.has(e.id))) continue;
+  for (const e of people) {
+    const list = needs.filter((n) => n.role === e.role);
+    // Anyone who can cover a Senior shift holds the medication course, whatever their job role
+    if (seniorCapable.has(e.id) && medCourse && !list.some((n) => n.code === 'MED')) list.push(medCourse);
+    for (const crs of list) {
       k++;
       const mustBeValid = crs.code === 'MED';
-      // Mix of states for the matrix: mostly verified, some missing, a few expired or due soon (dates as if printed on a certificate)
+      // Mix of states for the matrix: mostly valid, some missing, a few expired, due soon or waiting to be checked.
+      // Dates are fictional; expiry follows the course's renewal interval from the owner's sheet.
       const pattern = mustBeValid ? 0 : k % 23 === 0 ? 1 : k % 17 === 0 ? 2 : k % 19 === 0 ? 3 : k % 29 === 0 ? 4 : 0;
       if (pattern === 1) continue; // missing
-      const completed = addDays(today, -(60 + (k * 13) % 500));
-      let expires: string | null = null;
-      if (pattern === 2) expires = addDays(today, -(5 + k % 40));          // expired
-      if (pattern === 3) expires = addDays(today, 10 + k % 40);           // due soon
+      const months: number | null = crs.renewal_months;
+      const span = months ? months * 30 : 900;
+      let completed = addDays(today, -(20 + (k * 13) % Math.max(30, span - 90)));
+      if (months && pattern === 2) completed = addDays(today, -(months * 30.5 + 5 + k % 40) | 0);  // expired
+      if (months && pattern === 3) completed = addDays(today, -(months * 30.5 - 10 - k % 40) | 0); // due soon
+      const expires = months ? addMonthsIso(completed, months) : null;
       const awaiting = pattern === 4;
       const certificate = await pdfDoc(e.id, `${crs.name} certificate`, awaiting ? userOf.get(e.id) ?? hrUser : hrUser, awaiting ? e.name : hrName);
       await c.query(`INSERT INTO training_record (employee_id, course_id, completed_on, expires_on, provider, certificate_document_id, status, submitted_via, submitted_by, submitted_at, verified_by, verified_by_name, verified_at, verification_note)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
-        [e.id, course[crs.code], completed, expires && expires > completed ? expires : null, 'Example Training Ltd (fictional)', certificate,
+        [e.id, crs.course_id, completed, expires, 'Example Training Ltd (fictional)', certificate,
           awaiting ? 'awaiting_verification' : 'verified', awaiting ? 'staff_app' : 'management', awaiting ? userOf.get(e.id) ?? null : hrUser,
           new Date(Date.parse(addDays(today, awaiting ? -2 : -50))), awaiting ? null : lead, awaiting ? null : leadName,
           awaiting ? null : new Date(Date.parse(addDays(today, -49))), awaiting ? null : 'Certificate checked (fictional)']);

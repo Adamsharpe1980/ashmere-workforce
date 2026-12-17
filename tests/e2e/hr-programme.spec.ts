@@ -128,7 +128,11 @@ test('A member of staff asks to cancel approved holiday and the manager agrees',
 test('A member of staff uploads a certificate and the training lead verifies it', async ({ browser }) => {
   const st = await staffSession(browser, 3);
   await st.goto('/staff/me/training');
-  const course = st.getByTestId('my-course').filter({ hasText: 'Fire safety awareness' });
+  await expect(st.getByTestId('my-training-summary')).toContainText('in date');
+  // A course this person has to do now (missing or expired), from their own tracker
+  const todo = (await apiGet(st, '/me/training')).courses.find((c: any) => c.level === 'required' && ['missing', 'expired'].includes(c.state));
+  const name: string = todo.name;
+  const course = st.getByTestId('my-course').filter({ hasText: name });
   await course.getByRole('button', { name: 'Upload a certificate' }).click();
   const dlg = st.locator('.modal');
   await dlg.getByLabel('Date completed').fill(new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10));
@@ -141,14 +145,16 @@ test('A member of staff uploads a certificate and the training lead verifies it'
   await tl.goto('/training');
   await expect(tl.getByTestId('training-matrix')).toBeVisible();
   await tl.getByRole('tab', { name: /Certificates to check/ }).click();
-  const row = tl.getByTestId('verify-row').filter({ hasText: people[3].name }).filter({ hasText: 'Fire safety awareness' });
+  const row = tl.getByTestId('verify-row').filter({ hasText: people[3].name }).filter({ hasText: name });
   await row.getByRole('button', { name: 'Verify' }).click();
   await tl.locator('.modal').getByRole('button', { name: 'Verify' }).click();
   await toast(tl, /verified/i);
   await tl.context().close();
 
   await st.reload();
-  await expect(st.getByTestId('my-course').filter({ hasText: 'Fire safety awareness' }).getByText('Valid')).toBeVisible();
+  await expect(st.getByTestId('my-training-summary')).toBeVisible();
+  await st.getByText(/^Up to date \(/).click();   // valid courses are folded away under "Up to date"
+  await expect(st.getByTestId('my-course').filter({ hasText: name }).getByText('Valid')).toBeVisible();
   await st.context().close();
 });
 

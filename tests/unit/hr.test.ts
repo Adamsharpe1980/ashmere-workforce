@@ -82,3 +82,29 @@ describe('training check on the rota', () => {
     expect(lvl(settings, emp())).toEqual([]);
   });
 });
+
+import { monthKeys, trainingCost } from '../../server/src/hr/training.ts';
+import { CATALOGUE_COURSES, TRAINING_GROUPS, TRAINING_RATES } from '../../server/src/seed/training-catalogue.ts';
+import { JOB_ROLES } from '../../server/src/seed/reference.ts';
+
+describe('Training tracker helpers', () => {
+  it('works out cost as hourly rate × course length, and nothing when either is unknown', () => {
+    expect(trainingCost(60, 12.8)).toBe(12.8);
+    expect(trainingCost(20, 12.8)).toBe(4.27);
+    expect(trainingCost(180, 12.8)).toBe(38.4);
+    expect(trainingCost(null, 12.8)).toBeNull();
+    expect(trainingCost(30, null)).toBeNull();
+  });
+  it('lists months across a year end', () => {
+    expect(monthKeys('2026-12-17', 3)).toEqual(['2026-12', '2027-01', '2027-02']);
+  });
+  it('the catalogue only refers to job roles and groups that exist, with no duplicate codes', () => {
+    const roles = new Set(JOB_ROLES.map((j) => j.code));
+    for (const g of TRAINING_GROUPS) for (const j of g.jobRoles) expect(roles.has(j), j).toBe(true);
+    for (const r of TRAINING_RATES) for (const j of r.jobRoles) expect(roles.has(j), j).toBe(true);
+    const groups = new Set(TRAINING_GROUPS.map((g) => g.code));
+    for (const c of CATALOGUE_COURSES) for (const g of c.groups) expect(groups.has(g), `${c.code} ${g}`).toBe(true);
+    expect(new Set(CATALOGUE_COURSES.map((c) => c.code)).size).toBe(CATALOGUE_COURSES.length);
+    expect(CATALOGUE_COURSES.every((c) => c.renewalMonths === null || [12, 24, 36].includes(c.renewalMonths))).toBe(true);
+  });
+});

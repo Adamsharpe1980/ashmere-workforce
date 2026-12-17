@@ -316,3 +316,9 @@ tr.clickable { cursor: pointer; } tr.clickable:hover td { background: var(--teal
 .hr-note { background: var(--danger-bg); border-left: 3px solid var(--danger-solid); padding: 6px 10px; margin-top: 6px; border-radius: 4px; }
 .hr-note .tiny { color: var(--danger); font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
 .approve-example { border: 1px dashed #c3a8e6; background: #F8F4FD; border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+
+/* Training tracker */
+button.kpi { font: inherit; width: 100%; }
+button.kpi.on { outline: 2px solid var(--teal); outline-offset: 1px; }
+.track-bar { height: 8px; border-radius: 4px; background: var(--teal-tint); overflow: hidden; }
+.track-bar > span { display: block; height: 100%; background: var(--leaf); border-radius: 4px; }

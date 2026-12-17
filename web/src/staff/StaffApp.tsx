@@ -9,7 +9,7 @@ import { NotificationList } from '../pages/Notifications';
 import { Empty, ErrorBox, Loading, Modal, useLoad } from '../components/ui';
 import { TestBanner } from '../components/Layout';
 import { ChangePassword, MeHome, MyAvailability, MyDetails, MyDocuments, MyHoliday, MyJob, MySickness } from './Me';
-import { ClockCard, ClockPage, MyTraining } from './Hr';
+import { ClockCard, ClockPage, MyTraining, TrainingCard } from './Hr';
 import { MyChecks, MyPolicies, MyReviews, PeopleTodo } from './People';
 
 /** Staff App: a phone-sized app. Staff see their own published shifts only. */
@@ -97,6 +97,7 @@ function Home() {
         {shifts.data ? next ? <><h2>{fmtDate(next.date)} · {next.start}–{next.end}</h2><div>{next.shiftName} at {next.locationName} · {next.roleGroupName}</div></> : <h2>No shifts published yet</h2> : <Loading />}
       </div>
       {openOffers.length > 0 && <Link to="/staff/extra" className="scard" style={{ display: 'block', textDecoration: 'none' }}><strong>{openOffers.length} extra shift{openOffers.length > 1 ? 's' : ''} available</strong><div className="small">Tap to see them and volunteer.</div></Link>}
+      <TrainingCard />
       <PeopleTodo />
       {toAnswer.length > 0 && <Link to="/staff/swaps" className="scard" style={{ display: 'block', textDecoration: 'none' }}><strong>{toAnswer.length} swap request{toAnswer.length > 1 ? 's' : ''} need your answer</strong></Link>}
       <h3 style={{ margin: '14px 0 8px' }}>Coming up</h3>

@@ -103,3 +103,9 @@ The integration tests pin the clock to 10:00 London time on the day they run, so
 | Leavers | Nothing deleted on leaving; HR can still read every part; no new meetings; sign-in closed | |
 | Readiness | Awaiting checks until DBS and right to work are in place, then ready | Readiness shows "Awaiting checks" and names DBS for a new starter |
 | Examples | Editing keeps the mark; only an explicit approval removes it, audited; managers cannot approve | |
+
+## Training matrix and trackers (17 Dec 2026)
+
+There are 12 integration tests, 3 unit tests and 3 browser tests for the catalogue from the owner's spreadsheet, the tracker, cost permissions, and the Staff App tracker. See [TRAINING-MATRIX.md](TRAINING-MATRIX.md#tests).
+
+The full run is now **259 server tests** (unit and integration) and **31 browser tests**, and all pass.
