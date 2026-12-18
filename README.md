@@ -70,3 +70,7 @@ The Staff App is at `/staff`. Managers who are also employees can open it from t
 - [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): prototype assumptions and example values awaiting confirmation
 - [docs/MAINTENANCE.md](docs/MAINTENANCE.md): changing settings, adding homes and shift patterns, upgrading
 - [docs/PRODUCTION-READINESS.md](docs/PRODUCTION-READINESS.md): what is needed before any real use
+
+## Android test app
+
+A test Android app for the Staff App that connects to the PC over the office Wi-Fi: see [docs/ANDROID-TEST-APP.md](docs/ANDROID-TEST-APP.md). Start the PC with `start-for-phones.bat`.
