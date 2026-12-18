@@ -57,6 +57,7 @@ async function main() {
   process.on('SIGHUP', shutdown);
 }
 
-if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('start.ts')) {
+// Run only when this file is the entry point (not when a script such as scripts/empty-start.ts imports it)
+if (import.meta.url === `file://${process.argv[1]}` || /(^|[\\/])start\.ts$/.test(process.argv[1] ?? '')) {
   main().catch((e) => { console.error(e); process.exit(1); });
 }

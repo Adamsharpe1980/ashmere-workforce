@@ -37,6 +37,23 @@ All changes are saved in the `.data` folder inside the project, and they are sti
 
 This deletes every test change and reloads the fictional organisation (three homes, fictional staff, four weeks of rota). From a terminal, the same thing is `npm run db:reset`.
 
+### Or start empty
+
+1. Close the app.
+2. Double-click **`empty-start.bat`**, then type `EMPTY` and press Enter.
+
+This deletes everything and sets up the three homes and Head Office with no people. It loads:
+
+- the settings, which are still marked as examples where they are examples;
+- shift patterns and staffing guides;
+- permissions;
+- bank holidays;
+- the training catalogue from Ashmere's spreadsheet.
+
+It creates one administrator account (`admin@example.test`, with the HR and Technical administrator roles) and shows a one-time setup code. Start the app, open `/activate`, enter that email and the code, and choose a password. From a terminal, run `npm run db:empty -- --email admin@example.test --name "Administrator"`.
+
+This is still the test build. It accepts only fictional details (`@example.test` emails, 07700 900xxx phone numbers and ZZ99 postcodes), so you can try setting up your structure, but **no real staff information can or should go in**. See [GO-LIVE.md](GO-LIVE.md). To get the fictional organisation back, run `reset-test-data.bat`.
+
 ## 5. Updating to a newer version
 
 - ZIP: download the new ZIP and unzip it over the old folder (keep the `.data` folder if you want to keep your test changes). Then delete the `dist` folder so that the website is rebuilt, and start as normal.

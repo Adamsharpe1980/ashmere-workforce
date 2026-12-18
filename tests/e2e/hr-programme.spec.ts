@@ -32,6 +32,13 @@ test('A member of staff clocks in and out in the Staff App and their Home Manage
   await st.goto('/staff');
   const card = st.getByTestId('clock-card');
   await expect(card).toBeVisible();
+  // During the day the fictional data may already have this person clocked in for today's shift: clock out first
+  if (await card.getByRole('button', { name: 'Clock out' }).isVisible()) {
+    await card.getByRole('button', { name: 'Clock out' }).click();
+    await toast(st, /Clocked out/);
+    await st.reload();
+    await expect(card).toBeVisible();
+  }
   if (await card.getByRole('button', { name: 'Clock in without a shift' }).isVisible()) {
     await card.getByRole('button', { name: 'Clock in without a shift' }).click();
     await card.getByLabel(/Why are you working/).fill('Asked to help with an activity (fictional)');

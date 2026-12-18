@@ -12,6 +12,7 @@
     "dev": "concurrently -k -n api,web \"node --watch --import tsx server/src/start.ts\" \"vite --config web/vite.config.ts\"",
     "build": "vite build --config web/vite.config.ts",
     "db:reset": "node --import tsx server/src/scripts/reset.ts",
+    "db:empty": "node --import tsx server/src/scripts/empty-start.ts",
     "typecheck": "tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",

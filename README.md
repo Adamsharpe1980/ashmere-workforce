@@ -31,7 +31,7 @@ npm run build
 npm start          # http://localhost:4300   Staff App: http://localhost:4300/staff
 ```
 
-`npm run db:reset` reloads the fictional data. `npm run dev` runs the API with a hot-reloading website on <http://localhost:5173>.
+`npm run db:reset` reloads the fictional data. `npm run db:empty` (or `empty-start.bat`) starts with the homes and settings but no people; see [docs/GO-LIVE.md](docs/GO-LIVE.md). `npm run dev` runs the API with a hot-reloading website on <http://localhost:5173>.
 
 ## What to try
 
@@ -57,6 +57,7 @@ The Staff App is at `/staff`. Managers who are also employees can open it from t
 
 ## Documentation
 
+- [docs/GO-LIVE.md](docs/GO-LIVE.md): what must happen before real staff information goes in, and the empty start
 - [docs/WINDOWS.md](docs/WINDOWS.md): install, launch, reset, update and test on Windows, step by step
 - [docs/CONFIGURABLE-SETTINGS.md](docs/CONFIGURABLE-SETTINGS.md): every configurable and example setting (breaks, staffing levels, working-time warnings)
 - [docs/PAYROLL.md](docs/PAYROLL.md): payroll approval from the rota, exceptions, adjustments, consolidated view, provisional Sage 50 export, lock and corrections; Sage details still needed

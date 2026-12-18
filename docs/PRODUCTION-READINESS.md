@@ -1,5 +1,7 @@
 # Before any real use
 
+The step-by-step go-live checklist is in [GO-LIVE.md](GO-LIVE.md).
+
 This prototype must not hold real staff information. Before a production version:
 
 ## Decisions for the owner

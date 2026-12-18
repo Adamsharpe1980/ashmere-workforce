@@ -44,12 +44,12 @@ const HSK: StaffSpec[] = [{ role: 'HOUSEKEEPER', minutes: H(32.5) }, { role: 'HO
 
 export interface SeedSummary { employees: number; users: number; shifts: number; today: string; monday: string }
 
-export async function seed(c: pg.PoolClient): Promise<SeedSummary> {
-  const today = londonDate(now());
-  const monday = weekStart(today);
-  const pwHash = hashPassword(TEST_PASSWORD); // one hash for the fictional test accounts (test environment only)
-
-  // ---------------------------------------------------------------- reference data
+/**
+ * The organisation itself, with no people: homes and Head Office, rota sections, departments, role groups, job
+ * roles, permissions and roles, settings and categories, bank holidays, and each home's shift patterns and staffing
+ * guides. Used by the fictional seed and by the empty start (scripts/empty-start.ts).
+ */
+export async function seedOrganisation(c: pg.PoolClient) {
   for (const s of SECTIONS) await c.query(`INSERT INTO rota_section VALUES ($1,$2,$3)`, [s.code, s.name, s.sort]);
   const loc: Record<string, number> = {};
   for (const l of LOCATIONS) {
@@ -90,6 +90,14 @@ export async function seed(c: pg.PoolClient): Promise<SeedSummary> {
       types[home].push({ ...t, id: r!.id });
     }
   }
+  return { loc, dept, role, types };
+}
+
+export async function seed(c: pg.PoolClient): Promise<SeedSummary> {
+  const today = londonDate(now());
+  const monday = weekStart(today);
+  const pwHash = hashPassword(TEST_PASSWORD); // one hash for the fictional test accounts (test environment only)
+  const { loc, dept, role, types } = await seedOrganisation(c);
 
   // ---------------------------------------------------------------- users without employee records (Head Office, fictional)
   const system = { id: null as number | null, displayName: 'System (fictional seed)' };

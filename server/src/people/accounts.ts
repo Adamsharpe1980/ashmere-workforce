@@ -17,12 +17,12 @@ const CODE_DAYS = 7;
 const MAX_CODE_ATTEMPTS = 5;
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I
 
-function newSetupCode() {
+export function newSetupCode() {
   const bytes = crypto.randomBytes(8);
   const chars = [...bytes].map((b) => ALPHABET[b % ALPHABET.length]).join('');
   return `${chars.slice(0, 4)}-${chars.slice(4)}`;
 }
-const normaliseCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const normaliseCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 export function checkPasswordRules(password: string, email: string) {
   const local = email.split('@')[0].toLowerCase();

@@ -117,3 +117,7 @@ There are 19 integration tests (`tests/integration/payroll.test.ts`), 1 browser 
 The browser test approves Sutton Court and generates an override export but does not lock the period, so the later rota scenarios in the same run are not affected. Locking is covered by the integration tests.
 
 The full run is now **278 server tests** (unit and integration), **32 browser tests** and **19 persistence checks**, and all pass. A database created by the previous version was also upgraded on start and checked: the payroll tables, pay categories and fictional payroll references were added, and nothing else changed.
+
+## Empty start (18 Dec 2026)
+
+`tests/integration/empty-start.test.ts` (5 tests) checks the empty start: homes, settings, patterns, permissions and the training catalogue are loaded; no people or records; one administrator who must set their own password with the one-time code; the first employee can be added; real contact details are still refused. The full run is now **283 server tests**, 32 browser tests and 19 persistence checks.
