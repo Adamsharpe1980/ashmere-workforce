@@ -12,6 +12,7 @@ import { evaluateSwap, listSwaps, managerDecide } from '../rota/swaps.ts';
 import { listCallOuts, maintenanceStaff, recordCallOut, reviewCallOut } from '../rota/maintenance.ts';
 import { decideActual, enterActual, hoursSummary, payPeriods, plannedVsActual } from '../rota/hours.ts';
 import { runChecks } from '../rota/checks.ts';
+import { applyPattern, archivePattern, getPattern, listPatterns, MAX_APPLY_WEEKS, MAX_PATTERN_WEEKS, savePattern, updatePattern } from '../rota/patterns.ts';
 import { loadEmpCtx, loadTargetShift } from '../rota/context.ts';
 import { idParam, userOf, zAcks, zDate, zId, zTime } from './util.ts';
 
@@ -170,6 +171,27 @@ export async function manageRoutes(app: FastifyInstance) {
     const b = z.object({ locationId: zId, fromWeek: zDate, toWeek: zDate, sections: z.array(z.string()).min(1) }).parse(req.body);
     return tx((c) => copyWeek(c, userOf(req), b.locationId, b.fromWeek, b.toWeek, b.sections));
   });
+  // Saved rota patterns
+  app.get('/rota/patterns', async (req) => {
+    const qy = z.object({ location: zId }).parse(req.query);
+    return listPatterns(db(), userOf(req), qy.location);
+  });
+  app.get('/rota/patterns/:id', async (req) => getPattern(db(), userOf(req), idParam(req)));
+  app.post('/rota/patterns', async (req) => {
+    const b = z.object({ locationId: zId, name: z.string().min(1).max(80), description: z.string().max(300).optional(), fromWeek: zDate,
+      weeks: z.number().int().min(1).max(MAX_PATTERN_WEEKS), sections: z.array(z.string()).min(1), withPeople: z.boolean() }).parse(req.body);
+    return tx((c) => savePattern(c, userOf(req), b));
+  });
+  app.post('/rota/patterns/:id/apply', async (req) => {
+    const b = z.object({ firstWeek: zDate, weeks: z.number().int().min(1).max(MAX_APPLY_WEEKS), startAtWeek: z.number().int().min(1).max(MAX_PATTERN_WEEKS).optional(),
+      withPeople: z.boolean().optional() }).parse(req.body);
+    return tx((c) => applyPattern(c, userOf(req), idParam(req), b));
+  });
+  app.patch('/rota/patterns/:id', async (req) => {
+    const b = z.object({ name: z.string().min(1).max(80).optional(), description: z.string().max(300).optional() }).parse(req.body);
+    return tx((c) => updatePattern(c, userOf(req), idParam(req), b));
+  });
+  app.post('/rota/patterns/:id/remove', async (req) => tx((c) => archivePattern(c, userOf(req), idParam(req))));
   app.post('/rota/fill-from-guide', async (req) => {
     const b = z.object({ locationId: zId, week: zDate, sections: z.array(z.string()).min(1) }).parse(req.body);
     return tx((c) => fillFromGuide(c, userOf(req), b.locationId, weekStart(b.week), b.sections));

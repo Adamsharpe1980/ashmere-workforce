@@ -329,3 +329,9 @@ button.kpi.on { outline: 2px solid var(--teal); outline-offset: 1px; }
 .t tr.sel > td { background: var(--teal-tint); }
 .checklist { list-style: none; padding-left: 0; }
 .checklist li { margin: 4px 0; }
+
+/* Rota: drag a name onto a vacant shift */
+.rota .emp-name[draggable="true"] { cursor: grab; }
+.rota .emp-name .grip { color: var(--muted, #8a8f98); margin-right: 4px; font-size: .8em; }
+.rota .chip.name-drop { outline: 2px solid var(--teal, #0B4F57); outline-offset: 1px; background: #e6f2f1; }
+table.t tr.selected td { background: #eef6f5; }

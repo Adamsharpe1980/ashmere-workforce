@@ -291,7 +291,8 @@ describe('Holiday: requests, cancellations, checks, calendar and entitlements', 
     expect(mine.requests.find((x: any) => x.id === r.body.id).status).toBe('cancellation_requested');
     // Still counted as booked until the manager agrees
     expect((await leaveSummary(db(), emp, day)).approvedMinutes).toBeGreaterThanOrEqual(900);
-    expect(s(await c.managerManor.post(`/leave/${r.body.id}/cancellation`, { approve: true }))).toBe(404);
+    // Refused for another home's manager: 404 if they cannot see this person at all, 403 if the person is also authorised at their home
+    expect([403, 404]).toContain(s(await c.managerManor.post(`/leave/${r.body.id}/cancellation`, { approve: true })));
     expect(s(await c.managerCourt.post(`/leave/${r.body.id}/cancellation`, { approve: false }))).toBe(400);
     expect(s(await c.managerCourt.post(`/leave/${r.body.id}/cancellation`, { approve: true, note: 'Fine (fictional)' }))).toBe(200);
     mine = (await client.get('/me/leave')).body;

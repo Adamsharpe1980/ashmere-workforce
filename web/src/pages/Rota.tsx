@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ApiError, api, post } from '../api';
+import { ApiError, api, patch, post } from '../api';
 import { useApp } from '../app-context';
 import { addDays, dayName, fmtDate, fmtRange, hrs, SECTION_NAMES, STATE_LABEL, weekStart } from '../format';
 import type { Check, Shift } from '../types';
@@ -11,9 +11,10 @@ import { AckForm, Checks, ErrorBox, Loading, Modal, useLoad } from '../component
 
 const SECTIONS = ['CARE', 'KITCHEN', 'HSK_DOM'];
 
-function ShiftChip({ s, onOpen, draggable, elsewhere }: { s: Shift; onOpen?: () => void; draggable?: boolean; elsewhere?: boolean }) {
+function ShiftChip({ s, onOpen, draggable, elsewhere, onNameDrop }: { s: Shift; onOpen?: () => void; draggable?: boolean; elsewhere?: boolean; onNameDrop?: (empId: number, name: string) => void }) {
+  const [over, setOver] = useState(false);
   const vacant = !s.employeeId;
-  const cls = ['chip', s.status === 'draft' ? 'draft' : 'published', vacant ? 'vacant' : '', elsewhere ? 'elsewhere' : ''].join(' ');
+  const cls = ['chip', s.status === 'draft' ? 'draft' : 'published', vacant ? 'vacant' : '', elsewhere ? 'elsewhere' : '', over ? 'name-drop' : ''].join(' ');
   const flags: string[] = [];
   if (s.changedAfterPublish) flags.push('Δ');
   if (s.overrideCount > 0) flags.push('!');
@@ -22,6 +23,10 @@ function ShiftChip({ s, onOpen, draggable, elsewhere }: { s: Shift; onOpen?: () 
   return (
     <button type="button" className={cls} style={{ ['--c' as any]: s.colour }} onClick={onOpen} draggable={draggable}
       onDragStart={(e) => { e.dataTransfer.setData('text/shift', String(s.id)); e.dataTransfer.effectAllowed = 'move'; }}
+      onDragOver={onNameDrop ? (e) => { if (e.dataTransfer.types.includes('text/employee')) { e.preventDefault(); e.stopPropagation(); setOver(true); } } : undefined}
+      onDragLeave={onNameDrop ? () => setOver(false) : undefined}
+      onDrop={onNameDrop ? (e) => { const v = e.dataTransfer.getData('text/employee'); if (!v) return; e.preventDefault(); e.stopPropagation(); setOver(false);
+        const [id, ...name] = v.split('|'); onNameDrop(Number(id), name.join('|')); } : undefined}
       title={`${label}${s.changedAfterPublish ? ' · changed since publishing' : ''}${s.overrideCount ? ' · warnings confirmed with a reason' : ''}`} aria-label={label} data-shift-id={s.id}>
       <span className="t">{s.shiftCode ?? '•'} {s.start}–{s.end}</span>
       {s.coveringLabel && <span className="covering">{s.coveringLabel}</span>}
@@ -41,7 +46,7 @@ export function RotaPage() {
   const [open, setOpen] = useState<number | null>(null);
   const [adding, setAdding] = useState<{ date: string; employeeId?: number; section: string; shiftTypeId?: number } | null>(null);
   const [assign, setAssign] = useState<{ shiftId: number; employeeId: number; name: string } | null>(null);
-  const [modal, setModal] = useState<'publish' | 'copy' | 'guide' | null>(null);
+  const [modal, setModal] = useState<'publish' | 'copy' | 'guide' | 'save-pattern' | 'apply-pattern' | null>(null);
   const [variation, setVariation] = useState<any>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const setWeek = (d: string) => setParams({ week: d });
@@ -74,6 +79,7 @@ export function RotaPage() {
   };
   const onDrop = async (e: React.DragEvent, empId: number, empName: string, date: string) => {
     e.preventDefault(); setDropTarget(null);
+    if (e.dataTransfer.getData('text/employee')) { toast('Drop a name onto a vacant shift to fill it.', 'bad'); return; }
     const id = Number(e.dataTransfer.getData('text/shift'));
     const s = (data.shifts as Shift[]).find((x) => x.id === id);
     if (!s) return;
@@ -88,7 +94,7 @@ export function RotaPage() {
       <div className="page-head">
         <div>
           <h1>Weekly rota · {homeName}</h1>
-          <p>Employees down the left, days across the top. Dashed outline = draft (not visible to staff); solid = published. Click a shift for details, cover and history; drag a shift onto someone to move it.</p>
+          <p>Employees down the left, days across the top. Dashed outline = draft (not visible to staff); solid = published. Click a shift for details, cover and history; drag a shift onto someone to move it, or drag a name onto a vacant shift to fill it.</p>
         </div>
         <HomeSwitch />
       </div>
@@ -106,6 +112,8 @@ export function RotaPage() {
         <span className="spacer" />
         {canEdit && <button className="btn" onClick={() => setModal('guide')}>+ Positions from usual pattern</button>}
         {canEdit && <button className="btn" onClick={() => setModal('copy')}>⎘ Copy previous week</button>}
+        {canEdit && <button className="btn" onClick={() => setModal('apply-pattern')}>↻ Apply a saved pattern</button>}
+        {canEdit && <button className="btn" onClick={() => setModal('save-pattern')}>★ Save as pattern</button>}
         {data.can.publish && <button className="btn primary" onClick={() => setModal('publish')}>Publish…</button>}
         {data.can.absence && <Link className="btn urgent" to="/sickness">✚ Record sickness</Link>}
       </div>
@@ -159,10 +167,11 @@ export function RotaPage() {
                   <td />
                 </tr>,
                 <tr key={`${sec}-v`} className="vacant-row">
-                  <td className="namecol">Vacant shifts <span className="pill bad">{vacant.length}</span><div className="tiny muted">Drag onto a person, or click to find cover</div></td>
+                  <td className="namecol">Vacant shifts <span className="pill bad">{vacant.length}</span><div className="tiny muted">Drag onto a person, drag a name here, or click to find cover</div></td>
                   {days.map((d) => (
                     <td key={d} className={`day ${d === today ? 'today' : ''}`}>
-                      {vacant.filter((s) => s.date === d).map((s) => <ShiftChip key={s.id} s={s} onOpen={() => setOpen(s.id)} draggable={canEdit} />)}
+                      {vacant.filter((s) => s.date === d).map((s) => <ShiftChip key={s.id} s={s} onOpen={() => setOpen(s.id)} draggable={canEdit}
+                        onNameDrop={canEdit ? (empId, name) => setAssign({ shiftId: s.id, employeeId: empId, name }) : undefined} />)}
                       {canEdit && <button className="add" onClick={() => setAdding({ date: d, section: sec })} aria-label={`Add vacant ${SECTION_NAMES[sec]} shift on ${d}`}>+ add</button>}
                     </td>
                   ))}
@@ -174,7 +183,8 @@ export function RotaPage() {
                   return (
                     <tr key={`${sec}-${e.id}`}>
                       <td className="namecol">
-                        <div className="emp-name"><Link to={`/employees/${e.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{e.name}</Link></div>
+                        <div className="emp-name" draggable={canEdit} title={canEdit ? 'Drag onto a vacant shift to fill it' : undefined} data-testid="drag-name"
+                          onDragStart={(ev) => { ev.dataTransfer.setData('text/employee', `${e.id}|${e.name}`); ev.dataTransfer.effectAllowed = 'copy'; }}>{canEdit && <span className="grip" aria-hidden>⠿</span>}<Link to={`/employees/${e.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>{e.name}</Link></div>
                         <div className="emp-meta">
                           <span>{e.job_title}</span>
                           {e.base_location_id !== home && <span className="pill info" title="Based at another home">{e.base_home}</span>}
@@ -217,6 +227,8 @@ export function RotaPage() {
       {assign && <AssignDialog shiftId={assign.shiftId} employeeId={assign.employeeId} employeeName={assign.name} onClose={() => setAssign(null)} onDone={() => { setAssign(null); reload(); }} />}
       {modal === 'publish' && <PublishModal home={home} monday={monday} horizon={data.horizon} onClose={() => setModal(null)} onDone={() => { setModal(null); reload(); }} />}
       {modal === 'copy' && <CopyModal home={home} monday={monday} onClose={() => setModal(null)} onDone={() => { setModal(null); reload(); }} />}
+      {modal === 'save-pattern' && <SavePatternModal home={home} monday={monday} onClose={() => setModal(null)} />}
+      {modal === 'apply-pattern' && <ApplyPatternModal home={home} monday={monday} onClose={() => setModal(null)} onDone={() => { setModal(null); reload(); }} />}
       {modal === 'guide' && <GuideModal home={home} monday={monday} onClose={() => setModal(null)} onDone={() => { setModal(null); reload(); }} />}
       {variation && <VariationModal home={home} cell={variation} canStaffing={data.can.staffing} canEdit={canEdit} onClose={() => setVariation(null)} onDone={() => { setVariation(null); reload(); }} />}
     </>
@@ -382,6 +394,142 @@ function VariationModal({ home, cell, canStaffing, canEdit, onClose, onDone }: {
           <div><button className="btn primary" disabled={reason.trim().length < 3} onClick={save}>Save reason</button></div>
           {cell.variation && <div className="tiny muted">Last recorded by {cell.variation.recordedBy}</div>}
         </div>
+      )}
+    </Modal>
+  );
+}
+
+function SavePatternModal({ home, monday, onClose }: { home: number; monday: string; onClose: () => void }) {
+  const { toast } = useApp();
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [from, setFrom] = useState(monday);
+  const [weeks, setWeeks] = useState(1);
+  const [secs, setSecs] = useState<string[]>([...SECTIONS]);
+  const [withPeople, setWithPeople] = useState(true);
+  const [err, setErr] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const first = weekStart(from);
+  const go = async () => {
+    setBusy(true); setErr(null);
+    try {
+      const r = await post('/rota/patterns', { locationId: home, name, description, fromWeek: first, weeks, sections: secs, withPeople });
+      toast(`Pattern "${name.trim()}" saved with ${r.shiftCount} shifts.`, 'ok'); onClose();
+    } catch (e) { setErr(e); } finally { setBusy(false); }
+  };
+  return (
+    <Modal title="Save as a shift pattern" onClose={onClose}
+      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || !secs.length || !name.trim()} onClick={go}>Save pattern</button></>}>
+      <p className="small">Saves the shifts in the weeks you choose under a name, so you can apply them to any later weeks. A pattern of several weeks repeats in turn, for example a two-week rolling rota. The rota itself is not changed.</p>
+      <ErrorBox error={err} />
+      <label className="field">Pattern name<input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="e.g. Standard week, or Rolling 2 weeks" /></label>
+      <label className="field">Note (optional)<input value={description} maxLength={300} onChange={(e) => setDescription(e.target.value)} /></label>
+      <div className="row">
+        <label className="field">First week (Monday)<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="field">Number of weeks<select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>{[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+      </div>
+      <div className="small muted">Saves {fmtRange(first, addDays(first, weeks * 7 - 1))}.</div>
+      <div style={{ marginTop: 8 }}><SectionPicker value={secs} onChange={setSecs} /></div>
+      <label className="check" style={{ marginTop: 8 }}><input type="checkbox" checked={withPeople} onChange={(e) => setWithPeople(e.target.checked)} />Save who works each shift (untick to save the shifts as vacant positions only)</label>
+    </Modal>
+  );
+}
+
+function ApplyPatternModal({ home, monday, onClose, onDone }: { home: number; monday: string; onClose: () => void; onDone: () => void }) {
+  const { toast } = useApp();
+  const { data: list, error, reload } = useLoad(() => api<any[]>(`/rota/patterns?location=${home}`), [home]);
+  const [sel, setSel] = useState<number | null>(null);
+  const [first, setFirst] = useState(monday);
+  const [weeks, setWeeks] = useState(4);
+  const [startAt, setStartAt] = useState(1);
+  const [withPeople, setWithPeople] = useState(true);
+  const [report, setReport] = useState<any>(null);
+  const [err, setErr] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const p = list?.find((x) => x.id === sel) ?? null;
+  const { data: detail } = useLoad(() => (sel ? api<any>(`/rota/patterns/${sel}`) : Promise.resolve(null)), [sel]);
+  const fm = weekStart(first);
+  const go = async () => {
+    if (!p) return;
+    setBusy(true); setErr(null);
+    try {
+      const r = await post(`/rota/patterns/${p.id}/apply`, { firstWeek: fm, weeks, startAtWeek: startAt, withPeople: p.withPeople && withPeople });
+      setReport(r); toast(`${r.created} draft shifts added from "${p.name}".`, 'ok');
+    } catch (e) { setErr(e); } finally { setBusy(false); }
+  };
+  const remove = async () => {
+    if (!p) return;
+    try { await post(`/rota/patterns/${p.id}/remove`); toast(`Pattern "${p.name}" removed.`, 'ok'); setSel(null); reload(); } catch (e) { setErr(e); }
+  };
+  const rename = async () => {
+    if (!p || renaming === null) return;
+    try { await patch(`/rota/patterns/${p.id}`, { name: renaming }); setRenaming(null); reload(); } catch (e) { setErr(e); }
+  };
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  return (
+    <Modal wide title="Apply a saved shift pattern" onClose={report ? onDone : onClose}
+      footer={report ? <button className="btn primary" onClick={onDone}>Done</button>
+        : <><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || !p} onClick={go}>{busy ? 'Adding…' : 'Add as drafts'}</button></>}>
+      {report ? (
+        <>
+          <div className="alert ok">{report.created} draft shifts added over {report.weeks} week{report.weeks > 1 ? 's' : ''}; {report.assigned} people placed.</div>
+          {report.leftVacant.length > 0 && <div className="alert warn" style={{ flexDirection: 'column' }}><strong>Left vacant ({report.leftVacant.length}) because a check failed:</strong>
+            <ul>{report.leftVacant.slice(0, 25).map((v: any, i: number) => <li key={i}>{fmtDate(v.date)} · {v.employee}: {v.reason}</li>)}</ul>
+            {report.leftVacant.length > 25 && <div className="small">…and {report.leftVacant.length - 25} more.</div>}</div>}
+          {report.skippedDays.length > 0 && <div className="small muted">Left alone because they already had shifts, were in the past or were published: {report.skippedDays.length} department-days.</div>}
+        </>
+      ) : (
+        <>
+          <ErrorBox error={error ?? err} />
+          {!list ? <Loading /> : list.length === 0 ? (
+            <div className="alert info">No saved patterns for this home yet. Set up a week the way you want it, then use "★ Save as pattern".</div>
+          ) : (
+            <>
+              <p className="small">Adds the pattern's shifts as drafts to the weeks you choose. Days that already have shifts, past days and published days are left alone. Each person is checked again (holiday, sickness, restrictions, rest, hours); anyone with a problem is left off and the shift is added as vacant.</p>
+              <table className="t" data-testid="pattern-list">
+                <thead><tr><th /><th>Pattern</th><th className="num">Weeks</th><th className="num">Shifts</th><th>People</th><th>Saved</th></tr></thead>
+                <tbody>{list.map((x) => (
+                  <tr key={x.id} onClick={() => { setSel(x.id); setStartAt(1); setRenaming(null); }} style={{ cursor: 'pointer' }} className={x.id === sel ? 'selected' : ''}>
+                    <td><input type="radio" name="pattern" checked={x.id === sel} onChange={() => setSel(x.id)} aria-label={x.name} /></td>
+                    <td><strong>{x.name}</strong>{x.description && <div className="tiny muted">{x.description}</div>}</td>
+                    <td className="num">{x.weeks}</td><td className="num">{x.shiftCount}</td>
+                    <td>{x.withPeople ? `${x.peopleCount} shifts with people` : 'Positions only'}</td>
+                    <td className="small">{fmtDate(String(x.createdAt).slice(0, 10))} · {x.createdBy}</td>
+                  </tr>))}
+                </tbody>
+              </table>
+              {p && (
+                <div style={{ marginTop: 12 }}>
+                  <div className="row">
+                    <label className="field">First week to fill (Monday)<input type="date" value={first} onChange={(e) => setFirst(e.target.value)} /></label>
+                    <label className="field">Number of weeks<input type="number" min={1} max={52} value={weeks} onChange={(e) => setWeeks(Math.max(1, Math.min(52, Number(e.target.value) || 1)))} /></label>
+                    {p.weeks > 1 && <label className="field">Start with pattern week<select value={startAt} onChange={(e) => setStartAt(Number(e.target.value))}>{Array.from({ length: p.weeks }, (_, i) => <option key={i} value={i + 1}>Week {i + 1}</option>)}</select></label>}
+                  </div>
+                  <div className="small muted">Fills {fmtRange(fm, addDays(fm, weeks * 7 - 1))}. Up to 52 weeks at a time; apply it again for later weeks.</div>
+                  {p.withPeople && <label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={withPeople} onChange={(e) => setWithPeople(e.target.checked)} />Put the same people on the shifts (untick to add vacant positions only)</label>}
+                  {detail && (
+                    <details style={{ marginTop: 8 }}><summary className="small">See what is in "{p.name}"</summary>
+                      {Array.from({ length: detail.weeks }, (_, w) => (
+                        <div key={w} style={{ marginTop: 6 }}>{detail.weeks > 1 && <strong className="small">Week {w + 1}</strong>}
+                          <table className="t small"><thead><tr>{days.map((d) => <th key={d}>{d}</th>)}</tr></thead><tbody><tr>
+                            {days.map((_, i) => <td key={i} style={{ verticalAlign: 'top' }}>{detail.shifts.filter((s: any) => s.week === w + 1 && s.weekday === i + 1).map((s: any, j: number) =>
+                              <div key={j} className="tiny">{s.shiftCode ?? ''} {s.start}–{s.end} {s.employeeName ?? <em>vacant</em>}</div>)}</td>)}
+                          </tr></tbody></table>
+                        </div>))}
+                    </details>
+                  )}
+                  <div className="row" style={{ marginTop: 10 }}>
+                    {renaming === null ? <button className="btn small" onClick={() => setRenaming(p.name)}>Rename</button>
+                      : <><input aria-label="New name" value={renaming} maxLength={80} onChange={(e) => setRenaming(e.target.value)} /><button className="btn small" onClick={rename}>Save name</button></>}
+                    <button className="btn small danger" onClick={remove}>Remove pattern</button>
+                    <span className="tiny muted">Removing a pattern does not change any shifts already on the rota.</span>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </>
       )}
     </Modal>
   );

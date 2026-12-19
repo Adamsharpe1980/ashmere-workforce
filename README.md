@@ -74,3 +74,11 @@ The Staff App is at `/staff`. Managers who are also employees can open it from t
 ## Android test app
 
 A test Android app for the Staff App that connects to the PC over the office Wi-Fi: see [docs/ANDROID-TEST-APP.md](docs/ANDROID-TEST-APP.md). Start the PC with `start-for-phones.bat`.
+
+## Saved shift patterns and drag-and-drop
+
+- **Rotas have no end date.** Use › on the weekly rota to go as far ahead as you like; every week can be changed at any time (published shifts notify staff).
+- **★ Save as pattern** saves 1 to 8 weeks of a home's rota under a name, with or without the people. A pattern of several weeks repeats in turn (for example a two-week rolling rota).
+- **↻ Apply a saved pattern** adds the pattern's shifts as drafts to 1 to 52 weeks at a time (apply again for later weeks). Days that already have shifts, past days and published days are left alone. Each person is checked again; anyone on holiday, off sick, restricted or over hours or rest limits is left off and the shift is added vacant and listed. A full home for a whole year takes under a minute.
+- Patterns belong to one home. Renaming and removing are recorded in the audit history; removing a pattern doesn't change shifts already on the rota.
+- **Drag and drop:** drag a shift onto a person to move it, or drag a person's name (⠿) onto a vacant shift to fill it. Either way the usual checks run before anything is saved.
